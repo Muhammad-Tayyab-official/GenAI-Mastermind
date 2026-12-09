@@ -1692,6 +1692,7 @@
       pendingIdCardBase64: "",
       pendingArchDiagramBase64: "",
       pendingAnnouncementPoster: null,
+      pendingEditAnnPoster: null,
       pendingHeadPhotos: {},
       pendingJudgePhoto: "",
       pendingMindPhoto: ""
@@ -5748,18 +5749,20 @@
       const tabs = [
         { id: "registrations", label: `Registrations (${state.students.length})` },
         { id: "submissions", label: `Submissions (${state.teams.length})` },
-        { id: "content", label: `Posters, Announcements & Prizes (${state.announcements.length})` },
-        { id: "evaluators", label: `Evaluators & Minds` },
-        { id: "settings", label: `Event & Access Links` }
+        { id: "content", label: `Posters, News & Prizes (${state.announcements.length})` },
+        { id: "problems", label: `Problem Sets (${state.problems.length})` },
+        { id: "pages", label: `Pages, Rules & Rubric` },
+        { id: "evaluators", label: `People & Brand Logos` },
+        { id: "settings", label: `Event, Timer & Access` }
       ];
 
       return `
         <div class="space-y-6">
-          ${renderRealtimeLinkBanner("DATUM Admin Console")}
+          ${renderRealtimeLinkBanner("DATUM Admin Console • Full CMS & Operations")}
 
           <div class="card-dark rounded-[28px] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-rose-300">Organizing Committee Control Center</span>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-rose-300">Organizing Committee Full Control Center</span>
               <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-0.5">Admin Console</h1>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -5782,7 +5785,7 @@
             ${tabs
               .map(
                 (t) => `
-                <button onclick="setAdminTab('${t.id}')" class="px-4 py-2.5 rounded-2xl text-xs font-ui font-semibold transition ${
+                <button onclick="setAdminTab('${t.id}')" class="px-3.5 py-2 rounded-2xl text-xs font-ui font-semibold transition ${
                   state.adminTab === t.id ? "btn-lavender" : "btn-outline-lavender"
                 }">
                   ${esc(t.label)}
@@ -5799,6 +5802,10 @@
               ? renderAdminSubmissionsTab()
               : state.adminTab === "content"
               ? renderAdminContentTab()
+              : state.adminTab === "problems"
+              ? renderAdminProblemsTab()
+              : state.adminTab === "pages"
+              ? renderAdminPagesCmsTab()
               : state.adminTab === "evaluators"
               ? renderAdminEvaluatorsAndMindsTab()
               : renderAdminSettingsTab()
@@ -5806,6 +5813,137 @@
         </div>
       `;
     }
+
+    function openEditStudentModal(regNo) {
+      const s = state.students.find((st) => st.regNo === regNo);
+      if (!s) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div>
+              <span class="font-mono text-xs text-datum-cyan">${esc(s.regNo)}</span>
+              <h3 class="text-lg font-display font-bold text-white">Edit Student Account</h3>
+            </div>
+            <button onclick="closeModal()" class="text-muted hover:text-white p-1">✕</button>
+          </div>
+
+          <form onsubmit="saveEditedStudent(event, '${esc(s.regNo)}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-ui text-muted mb-1">Full Name *</label>
+              <input type="text" id="edit-st-name" required value="${esc(s.fullName)}" class="input-dark text-xs" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">Department</label>
+                <input type="text" id="edit-st-dept" value="${esc(s.department || "")}" class="input-dark text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">WhatsApp Number</label>
+                <input type="text" id="edit-st-wa" value="${esc(s.whatsappNumber || "")}" class="input-dark font-mono text-xs" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">Account Status</label>
+                <select id="edit-st-status" class="input-dark text-xs">
+                  <option value="PENDING" ${s.status === "PENDING" ? "selected" : ""}>PENDING</option>
+                  <option value="APPROVED" ${s.status === "APPROVED" ? "selected" : ""}>APPROVED</option>
+                  <option value="REJECTED" ${s.status === "REJECTED" ? "selected" : ""}>REJECTED</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">Reset Password (Optional)</label>
+                <input type="text" id="edit-st-pass" placeholder="Leave blank to keep current" class="input-dark text-xs" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="btn-outline-lavender px-4 rounded-xl text-xs">Cancel</button>
+              <button type="submit" class="btn-lavender px-5 rounded-xl text-xs">Save Student</button>
+            </div>
+          </form>
+        </div>
+      `, "max-w-lg");
+    }
+    window.openEditStudentModal = openEditStudentModal;
+
+    async function saveEditedStudent(e, regNo) {
+      e.preventDefault();
+      if (!db || !state.isAdmin) return;
+      const fullName = document.getElementById("edit-st-name").value.trim();
+      const department = document.getElementById("edit-st-dept").value.trim();
+      const whatsappNumber = document.getElementById("edit-st-wa").value.trim();
+      const status = document.getElementById("edit-st-status").value;
+      const newPass = document.getElementById("edit-st-pass").value.trim();
+
+      try {
+        const updates = { fullName, department, whatsappNumber, status };
+        if (newPass) {
+          updates.passwordHash = await sha256(newPass);
+        }
+        await updateDoc(getDocRef(COL_STUDENTS, regNo), updates);
+
+        const linkedEntry = state.teams.find((t) => t.headRegNo === regNo);
+        if (linkedEntry) {
+          await updateDoc(getDocRef(COL_TEAMS, linkedEntry.id), {
+            teamName: fullName,
+            participantName: fullName
+          }).catch(() => {});
+        }
+
+        closeModal();
+        await syncAllFromFirestore(false);
+        showToast(`Student ${regNo} updated.`);
+      } catch (err) {
+        showToast("Update failed: " + err.message, "error");
+      }
+    }
+    window.saveEditedStudent = saveEditedStudent;
+
+    function confirmDeleteStudent(regNo) {
+      const s = state.students.find((st) => st.regNo === regNo);
+      const label = s ? `${s.fullName} (${regNo})` : regNo;
+      openConfirmModal(
+        "Delete Student Registration?",
+        `Are you sure you want to permanently delete ${label}? Any enrolled project or submission under this student will also be removed.`,
+        async () => {
+          if (!db || !state.isAdmin) return;
+          try {
+            const linkedEntries = state.teams.filter(
+              (t) =>
+                t.headRegNo === regNo ||
+                (s && s.teamId && t.id === s.teamId) ||
+                (Array.isArray(t.memberRegNos) && t.memberRegNos.includes(regNo))
+            );
+            for (const entry of linkedEntries) {
+              if (state.config?.mastermind?.teamId === entry.id) {
+                await setDoc(
+                  getDocRef(COL_CONFIG, "main"),
+                  {
+                    mastermind: {
+                      declared: false,
+                      teamId: "",
+                      citation: "",
+                      approvedBy: "DATUM Society Organizing Committee",
+                      declaredAt: ""
+                    }
+                  },
+                  { merge: true }
+                ).catch(() => {});
+              }
+              await deleteDoc(getDocRef(COL_TEAMS, entry.id)).catch(() => {});
+            }
+
+            await deleteDoc(getDocRef(COL_STUDENTS, regNo));
+            await syncAllFromFirestore(false);
+            broadcastCrossPortalPulse("STUDENT_DELETED", `Registration ${regNo} deleted by Admin.`);
+            showToast(`Student registration ${regNo} deleted.`);
+          } catch (err) {
+            showToast("Failed to delete student: " + err.message, "error");
+          }
+        }
+      );
+    }
+    window.confirmDeleteStudent = confirmDeleteStudent;
 
     function renderAdminRegistrationsTab(pendingCount) {
       const filtered = state.students.filter((s) => {
@@ -5825,8 +5963,8 @@
         <div class="card-dark rounded-[28px] p-6 space-y-5">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 class="font-display font-bold text-xl text-white">Student ID Verification Queue</h2>
-              <p class="text-xs text-muted">Pending Approvals: <strong class="text-datum-amber">${pendingCount}</strong></p>
+              <h2 class="font-display font-bold text-xl text-white">Student ID Verification &amp; Registration Management</h2>
+              <p class="text-xs text-muted">Pending Approvals: <strong class="text-datum-amber">${pendingCount}</strong> • Total Registered: <strong class="text-white">${state.students.length}</strong></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input type="text" placeholder="Search Reg No or Name..." value="${esc(state.regSearch)}" oninput="state.regSearch = this.value; renderApp();" class="input-dark text-xs min-h-[38px] w-48" />
@@ -5856,15 +5994,17 @@
                             <div class="text-xs text-muted">${esc(s.department)} • WhatsApp: <span class="font-mono text-white">${esc(formatWhatsAppDisplay(s.whatsappNumber))}</span></div>
                           </div>
 
-                          <div class="flex flex-wrap items-center gap-2">
-                            <button onclick="viewIdCardModal('${esc(s.regNo)}')" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs">View ID Card</button>
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <button onclick="viewIdCardModal('${esc(s.regNo)}')" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs">ID Card</button>
+                            <button onclick="openEditStudentModal('${esc(s.regNo)}')" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs">Edit</button>
                             ${
                               waDigits
                                 ? `<a href="https://wa.me/${esc(waDigits)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs flex items-center justify-center">WhatsApp</a>`
                                 : ""
                             }
-                            <button onclick="verifyStudentStatus('${esc(s.regNo)}', 'APPROVED')" class="min-h-[36px] px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Approve</button>
-                            <button onclick="verifyStudentStatus('${esc(s.regNo)}', 'REJECTED')" class="min-h-[36px] px-3.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white">Reject</button>
+                            <button onclick="verifyStudentStatus('${esc(s.regNo)}', 'APPROVED')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Approve</button>
+                            <button onclick="verifyStudentStatus('${esc(s.regNo)}', 'REJECTED')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white">Reject</button>
+                            <button onclick="confirmDeleteStudent('${esc(s.regNo)}')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white">Delete</button>
                           </div>
                         </div>
                       `;
@@ -5876,6 +6016,152 @@
         </div>
       `;
     }
+
+    function viewEntryDetailsModal(entryId) {
+      const t = state.teams.find((x) => x.id === entryId);
+      if (!t) return;
+      const prob = state.problems.find((p) => p.id === t.problemId);
+      const d = t.deliverables || {};
+      const vidUrl = d.videoDriveUrl || d.demoVideoUrl || "";
+      const ghUrl = d.githubUrl || d.repoUrl || "";
+      const evals = t.judgeEvaluations ? Object.values(t.judgeEvaluations) : [];
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div>
+              <span class="font-mono text-xs text-datum-cyan">${esc(t.headRegNo)} • ${esc(prob ? prob.code : t.problemId)}</span>
+              <h3 class="text-lg font-display font-bold text-white">${esc(getEntryDisplayName(t))}</h3>
+            </div>
+            <button onclick="closeModal()" class="text-muted hover:text-white p-1">✕</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            ${vidUrl ? `<a href="${esc(vidUrl)}" target="_blank" rel="noopener noreferrer" class="btn-lavender px-3 rounded-xl flex items-center justify-center">Watch 3-Min Video ↗</a>` : `<div class="card-elevated rounded-xl p-2.5 text-muted">No Video Link</div>`}
+            ${d.liveUrl ? `<a href="${esc(d.liveUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-3 rounded-xl flex items-center justify-center">Open Live App ↗</a>` : `<div class="card-elevated rounded-xl p-2.5 text-muted">No Live App URL</div>`}
+            ${ghUrl ? `<a href="${esc(ghUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-3 rounded-xl flex items-center justify-center">GitHub Repo ↗</a>` : `<div class="card-elevated rounded-xl p-2.5 text-muted">No GitHub URL</div>`}
+            ${d.aiChatLink ? `<a href="${esc(d.aiChatLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-3 rounded-xl flex items-center justify-center">AI Prompt Log ↗</a>` : `<div class="card-elevated rounded-xl p-2.5 text-muted">No AI Chat Link</div>`}
+          </div>
+
+          ${
+            d.architectureImage
+              ? `<div class="card-elevated rounded-2xl p-2">
+                  <div class="text-[11px] font-ui text-muted mb-1 px-1">Uploaded Architecture Diagram:</div>
+                  <img src="${esc(d.architectureImage)}" alt="Architecture Diagram" class="max-h-60 rounded-xl mx-auto object-contain" />
+                </div>`
+              : d.architectureUrl
+              ? `<a href="${esc(d.architectureUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender w-full rounded-xl text-xs flex items-center justify-center">View Architecture Diagram ↗</a>`
+              : ""
+          }
+
+          ${
+            d.runInstructions
+              ? `<div class="card-elevated rounded-2xl p-3.5 text-xs space-y-1">
+                  <div class="font-ui font-semibold text-white">Walkthrough Instructions:</div>
+                  <p class="text-muted whitespace-pre-line leading-relaxed">${esc(d.runInstructions)}</p>
+                </div>`
+              : ""
+          }
+
+          ${
+            evals.length
+              ? `<div class="card-elevated rounded-2xl p-3.5 text-xs space-y-2">
+                  <div class="font-ui font-semibold text-datum-amber">Judge Score Breakdown:</div>
+                  ${evals
+                    .map(
+                      (ev) => `
+                      <div class="border-t border-white/10 pt-2">
+                        <div class="flex justify-between font-semibold text-white">
+                          <span>${esc(ev.judgeName || ev.judgeId)}</span>
+                          <span class="font-mono text-emerald-300">${esc(ev.totalScore)} / 100</span>
+                        </div>
+                        ${ev.remarks ? `<p class="text-muted mt-0.5">${esc(ev.remarks)}</p>` : ""}
+                      </div>
+                    `
+                    )
+                    .join("")}
+                </div>`
+              : ""
+          }
+        </div>
+      `, "max-w-xl");
+    }
+    window.viewEntryDetailsModal = viewEntryDetailsModal;
+
+    function confirmClearSubmissionDeliverables(entryId) {
+      const t = state.teams.find((x) => x.id === entryId);
+      const name = t ? getEntryDisplayName(t) : entryId;
+      openConfirmModal(
+        "Delete Submitted Deliverables & Reopen?",
+        `This will clear the submitted links/deliverables for ${name}, unlock their form, and reset their status to ACTIVE so they can submit again.`,
+        async () => {
+          if (!db || !state.isAdmin) return;
+          try {
+            await updateDoc(getDocRef(COL_TEAMS, entryId), {
+              status: "RESUBMISSION_ALLOWED",
+              submissionLocked: false,
+              submittedAt: "",
+              deliverables: {
+                liveUrl: "",
+                githubUrl: "",
+                videoDriveUrl: "",
+                drivePublicConfirmed: false,
+                aiChatLink: "",
+                architectureUrl: "",
+                architectureImage: "",
+                runInstructions: ""
+              },
+              adminResubmissionNote: "Previous submission cleared by Admin. Resubmission allowed."
+            });
+            await syncAllFromFirestore(false);
+            broadcastCrossPortalPulse("SUBMISSION_CLEARED", `Submission cleared & reopened for ${name}.`);
+            showToast(`Submission cleared and resubmission enabled for ${name}.`);
+          } catch (err) {
+            showToast("Failed to clear submission: " + err.message, "error");
+          }
+        }
+      );
+    }
+    window.confirmClearSubmissionDeliverables = confirmClearSubmissionDeliverables;
+
+    function confirmDeleteFullEntry(entryId) {
+      const t = state.teams.find((x) => x.id === entryId);
+      const name = t ? `${getEntryDisplayName(t)} (${t.headRegNo})` : entryId;
+      openConfirmModal(
+        "Permanently Delete Participant Entry?",
+        `This will delete the entire enrollment and submission record for ${name}. The student will remain registered and can re-enroll in a problem statement from their workspace.`,
+        async () => {
+          if (!db || !state.isAdmin) return;
+          try {
+            if (state.config?.mastermind?.teamId === entryId) {
+              await setDoc(
+                getDocRef(COL_CONFIG, "main"),
+                {
+                  mastermind: {
+                    declared: false,
+                    teamId: "",
+                    citation: "",
+                    approvedBy: "DATUM Society Organizing Committee",
+                    declaredAt: ""
+                  }
+                },
+                { merge: true }
+              ).catch(() => {});
+            }
+            if (t && t.headRegNo) {
+              await updateDoc(getDocRef(COL_STUDENTS, t.headRegNo), { teamId: "" }).catch(() => {});
+            }
+            await deleteDoc(getDocRef(COL_TEAMS, entryId));
+            await syncAllFromFirestore(false);
+            broadcastCrossPortalPulse("ENTRY_DELETED", `Entry for ${name} deleted by Admin.`);
+            showToast(`Entry for ${name} deleted.`);
+          } catch (err) {
+            showToast("Failed to delete entry: " + err.message, "error");
+          }
+        }
+      );
+    }
+    window.confirmDeleteFullEntry = confirmDeleteFullEntry;
 
     function renderAdminSubmissionsTab() {
       const mm = state.config?.mastermind || {};
@@ -5922,7 +6208,14 @@
 
           <!-- Enrolled & Submitted Entries List -->
           <div class="card-dark rounded-[28px] p-6 space-y-4">
-            <h2 class="font-display font-bold text-xl text-white">All Participant Submissions &amp; Score Verification</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display font-bold text-xl text-white">Participant Submissions, Resubmission &amp; Deletion Control</h2>
+                <p class="text-xs text-muted">Unlock submissions for resubmission, clear deliverables, delete entries, or verify judge scores.</p>
+              </div>
+              <span class="font-mono text-xs text-datum-cyan">${state.teams.length} Total Entries</span>
+            </div>
+
             ${
               state.teams.length
                 ? `<div class="space-y-3">
@@ -5932,6 +6225,7 @@
                         const sc = computeEntryScoreInfo(t);
                         const d = t.deliverables || {};
                         const vidUrl = d.videoDriveUrl || d.demoVideoUrl || "";
+                        const isLockedOrSubmitted = Boolean(t.submissionLocked || t.status === "SUBMITTED");
                         return `
                           <div class="card-elevated rounded-2xl p-4 space-y-3">
                             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -5949,26 +6243,24 @@
                                 <div class="text-xs text-muted mt-0.5">${esc(prob ? `${prob.code} • ${prob.title}` : t.problemId)}</div>
                               </div>
 
-                              <div class="flex flex-wrap items-center gap-2">
+                              <div class="flex flex-wrap items-center gap-1.5">
+                                <button onclick="viewEntryDetailsModal('${esc(t.id)}')" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs">Inspect</button>
                                 ${
                                   vidUrl
                                     ? `<a href="${esc(vidUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs flex items-center justify-center">3-Min Video ↗</a>`
                                     : ""
                                 }
                                 ${
-                                  d.liveUrl
-                                    ? `<a href="${esc(d.liveUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs flex items-center justify-center">Live App ↗</a>`
+                                  isLockedOrSubmitted
+                                    ? `<button onclick="reopenEntrySubmission('${esc(t.id)}')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white">Allow Resubmission</button>`
                                     : ""
                                 }
-                                ${
-                                  t.status === "SUBMITTED"
-                                    ? `<button onclick="reopenEntrySubmission('${esc(t.id)}')" class="btn-outline-lavender px-3 min-h-[36px] rounded-xl text-xs text-sky-200">Reopen Submission</button>`
-                                    : ""
-                                }
-                                <button onclick="toggleVerifyEntryResult('${esc(t.id)}', ${!t.resultsVerifiedByAdmin})" class="min-h-[36px] px-3.5 rounded-xl text-xs font-semibold ${
+                                <button onclick="confirmClearSubmissionDeliverables('${esc(t.id)}')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white">Clear Submission</button>
+                                <button onclick="confirmDeleteFullEntry('${esc(t.id)}')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white">Delete Entry</button>
+                                <button onclick="toggleVerifyEntryResult('${esc(t.id)}', ${!t.resultsVerifiedByAdmin})" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold ${
                                   t.resultsVerifiedByAdmin ? "bg-emerald-600 text-white" : "btn-lavender"
                                 }">
-                                  ${t.resultsVerifiedByAdmin ? "Results Published ✓" : "Verify & Publish Score"}
+                                  ${t.resultsVerifiedByAdmin ? "Score Published ✓" : "Publish Score"}
                                 </button>
                               </div>
                             </div>
@@ -5990,10 +6282,11 @@
         await updateDoc(getDocRef(COL_TEAMS, entryId), {
           status: "RESUBMISSION_ALLOWED",
           submissionLocked: false,
-          adminResubmissionNote: "Resubmission reopened by Organizing Committee."
+          adminResubmissionNote: "Resubmission allowed by Organizing Committee. Existing links preserved for editing."
         });
         await syncAllFromFirestore(false);
-        showToast("Submission unlocked for participant resubmission.");
+        broadcastCrossPortalPulse("RESUBMISSION_OPENED", "Submission unlocked for participant editing.");
+        showToast("Resubmission allowed! Participant can now edit and re-lock their deliverables.");
       } catch (err) {
         showToast("Failed to reopen: " + err.message, "error");
       }
@@ -6105,8 +6398,6 @@
       state.pendingAnnouncementPoster = null;
       const fileInp = document.getElementById("ann-poster-file");
       if (fileInp) fileInp.value = "";
-      const urlInp = document.getElementById("ann-poster-url");
-      if (urlInp) urlInp.value = "";
       const previewEl = document.getElementById("ann-poster-preview-container");
       if (previewEl) {
         previewEl.classList.add("hidden");
@@ -6122,7 +6413,6 @@
       const tag = document.getElementById("ann-tag")?.value || "Official Poster";
       const title = document.getElementById("ann-title")?.value.trim() || "";
       const body = document.getElementById("ann-body")?.value.trim() || "";
-      const externalUrl = document.getElementById("ann-poster-url")?.value.trim() || "";
 
       let posterImage = "";
       let posterWidth = 0;
@@ -6134,12 +6424,6 @@
         posterWidth = state.pendingAnnouncementPoster.width;
         posterHeight = state.pendingAnnouncementPoster.height;
         posterAspect = state.pendingAnnouncementPoster.aspectType;
-      } else if (externalUrl) {
-        posterImage = externalUrl;
-        const dims = await detectImageUrlDimensions(externalUrl);
-        posterWidth = dims.width;
-        posterHeight = dims.height;
-        posterAspect = dims.aspectType;
       }
 
       if (!posterImage && !title && !body) {
@@ -6192,20 +6476,58 @@
     }
     window.moveAnnouncementToTop = moveAnnouncementToTop;
 
+    async function handleEditAnnouncementPosterSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const processed = await processPosterImageFile(file);
+        state.pendingEditAnnPoster = processed;
+        const previewEl = document.getElementById("edit-ann-poster-preview");
+        if (previewEl) {
+          previewEl.innerHTML = `<img src="${processed.dataUrl}" alt="Updated Poster Preview" class="max-h-44 w-auto rounded-xl mx-auto object-contain border border-amber-400/40" />`;
+        }
+        showToast("New poster image ready to save.");
+      } catch (err) {
+        showToast(err.message || "Could not process poster image.", "error");
+      }
+    }
+    window.handleEditAnnouncementPosterSelect = handleEditAnnouncementPosterSelect;
+
     function openEditAnnouncementModal(annId) {
       const a = state.announcements.find((x) => x.id === annId);
       if (!a) return;
+      state.pendingEditAnnPoster = null;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <div>
               <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Edit Stack Item</span>
-              <h3 class="text-lg font-display font-bold text-white">Update Announcement / Poster Caption</h3>
+              <h3 class="text-lg font-display font-bold text-white">Update Announcement / Poster</h3>
             </div>
             <button onclick="closeModal()" class="text-muted hover:text-white p-1">✕</button>
           </div>
 
           <form onsubmit="saveEditedAnnouncement(event, '${esc(a.id)}')" class="space-y-3.5">
+            <div class="card-elevated rounded-2xl p-3.5 space-y-2.5">
+              <label class="block text-xs font-ui font-semibold text-white">Upload / Replace Poster Image</label>
+              <input type="file" accept="image/*" onchange="handleEditAnnouncementPosterSelect(event)" class="input-dark text-xs" />
+              <div id="edit-ann-poster-preview">
+                ${
+                  a.posterImage
+                    ? `<img src="${esc(a.posterImage)}" alt="Current Poster" class="max-h-44 w-auto rounded-xl mx-auto object-contain border border-white/15" />`
+                    : `<p class="text-[11px] text-muted">No poster currently attached. Upload an image above to add one.</p>`
+                }
+              </div>
+              ${
+                a.posterImage
+                  ? `<label class="flex items-center gap-2 text-xs text-rose-200 cursor-pointer pt-1">
+                      <input type="checkbox" id="edit-ann-remove-poster" class="w-4 h-4 accent-rose-500" />
+                      <span>Remove attached poster image (keep text only)</span>
+                    </label>`
+                  : ""
+              }
+            </div>
+
             <div>
               <label class="block text-xs font-ui text-muted mb-1">Badge / Category</label>
               <select id="edit-ann-tag" class="input-dark text-xs">
@@ -6222,16 +6544,8 @@
             </div>
             <div>
               <label class="block text-xs font-ui text-muted mb-1">Announcement Description / Text</label>
-              <textarea id="edit-ann-body" rows="4" class="input-dark text-xs">${esc(a.body || "")}</textarea>
+              <textarea id="edit-ann-body" rows="3" class="input-dark text-xs">${esc(a.body || "")}</textarea>
             </div>
-            ${
-              a.posterImage
-                ? `<label class="flex items-center gap-2 text-xs text-rose-200 cursor-pointer">
-                    <input type="checkbox" id="edit-ann-remove-poster" class="w-4 h-4 accent-rose-500" />
-                    <span>Remove attached poster image (keep text only)</span>
-                  </label>`
-                : ""
-            }
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" onclick="closeModal()" class="btn-outline-lavender px-4 rounded-xl text-xs">Cancel</button>
               <button type="submit" class="btn-lavender px-5 rounded-xl text-xs">Save Changes</button>
@@ -6251,7 +6565,12 @@
       const removePoster = Boolean(document.getElementById("edit-ann-remove-poster")?.checked);
 
       const updates = { tag, title, body };
-      if (removePoster) {
+      if (state.pendingEditAnnPoster && state.pendingEditAnnPoster.dataUrl) {
+        updates.posterImage = state.pendingEditAnnPoster.dataUrl;
+        updates.posterWidth = state.pendingEditAnnPoster.width;
+        updates.posterHeight = state.pendingEditAnnPoster.height;
+        updates.posterAspect = state.pendingEditAnnPoster.aspectType;
+      } else if (removePoster) {
         updates.posterImage = "";
         updates.posterWidth = 0;
         updates.posterHeight = 0;
@@ -6260,6 +6579,7 @@
 
       try {
         await updateDoc(getDocRef(COL_ANNOUNCEMENTS, annId), updates);
+        state.pendingEditAnnPoster = null;
         closeModal();
         await syncAllFromFirestore(false);
         showToast("Announcement updated.");
@@ -6330,24 +6650,21 @@
           <!-- Left: Publish Poster &/or Announcement to Top of Stack -->
           <div class="lg:col-span-7 card-dark rounded-[28px] p-6 space-y-5">
             <div class="border-b border-white/10 pb-3">
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">LIFO Stack Publisher • Auto-Dimensioning</span>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">LIFO Stack Publisher • Direct Image Upload</span>
               <h2 class="font-display font-bold text-xl text-white mt-0.5">Publish Event Poster or Announcement</h2>
               <p class="text-xs text-muted mt-1">
-                Upload an event poster directly (or combine a poster with title &amp; text). Every new post automatically goes to the <strong class="text-white">top of the stack</strong> while pushing older updates below without removing them.
+                Upload an event poster directly from your device (or combine a poster with title &amp; text). Every new post automatically goes to the <strong class="text-white">top of the stack</strong> while pushing older updates below without removing them.
               </p>
             </div>
 
             <form onsubmit="createAnnouncementOrPoster(event)" class="space-y-4">
-              <!-- Direct Poster Upload Box -->
+              <!-- Direct Poster Upload Box (No URL input) -->
               <div class="card-elevated rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between">
-                  <label class="text-xs font-ui font-semibold text-white">1. Import Event Poster (Optional — Portrait, Square, or Landscape)</label>
-                  <span class="text-[11px] font-ui text-datum-amber">Auto-fits image dimensions</span>
+                  <label class="text-xs font-ui font-semibold text-white">1. Upload Event Poster Image (Portrait, Square, or Landscape)</label>
+                  <span class="text-[11px] font-ui text-datum-amber">Auto-fits dimensions</span>
                 </div>
                 <input type="file" id="ann-poster-file" accept="image/*" onchange="handleAnnouncementPosterSelect(event)" class="input-dark text-xs" />
-                <div>
-                  <input type="url" id="ann-poster-url" placeholder="Or paste direct poster image URL (https://...)" class="input-dark text-xs" />
-                </div>
                 <div id="ann-poster-preview-container" class="hidden"></div>
               </div>
 
@@ -6506,34 +6823,833 @@
     window.savePrizeHeadlineSettings = savePrizeHeadlineSettings;
 
     // =========================================================================
-    // 13C. ADMIN EVALUATORS, MINDS BEHIND & SETTINGS / SECRET LINKS TAB
+    // 13C. ADMIN FULL CMS: PROBLEM SETS, PAGES/RULES/RUBRIC, PEOPLE & LOGOS, SETTINGS
     // =========================================================================
-    function renderAdminEvaluatorsAndMindsTab() {
+    function renderAdminProblemsTab() {
       return `
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Evaluators Editor -->
+        <div class="card-dark rounded-[28px] p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Full Problem Track CMS</span>
+              <h2 class="font-display font-bold text-xl text-white mt-0.5">Manage Official Challenge Problem Sets</h2>
+              <p class="text-xs text-muted">Edit any problem statement, capabilities, ideas, impact, or add new problem tracks without code changes.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openProblemEditorModal('')" class="btn-lavender px-4 rounded-2xl text-xs">+ Add New Problem Set</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.problems
+              .map(
+                (p) => `
+                <div class="card-elevated rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono text-xs font-bold text-datum-cyan">${esc(p.code)}</span>
+                      <span class="font-mono text-[11px] text-muted">ID: ${esc(p.id)}</span>
+                    </div>
+                    <h3 class="font-display font-bold text-base text-white mt-1">${esc(p.title)}</h3>
+                    <p class="text-xs text-datum-amber mt-0.5">${esc(p.subtitle)}</p>
+                    <p class="text-xs text-muted line-clamp-2 mt-1.5">${esc(p.problem)}</p>
+                  </div>
+
+                  <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+                    <button type="button" onclick="openProblemEditorModal('${esc(p.id)}')" class="btn-outline-lavender px-3.5 min-h-[36px] rounded-xl text-xs">Edit Full Problem</button>
+                    <button type="button" onclick="confirmDeleteProblem('${esc(p.id)}')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white">Delete</button>
+                  </div>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function openProblemEditorModal(probId) {
+      const existing = probId ? state.problems.find((p) => p.id === probId) : null;
+      const p = existing || {
+        id: "ps" + String(state.problems.length + 1).padStart(2, "0"),
+        code: `PROBLEM SET ${String(state.problems.length + 1).padStart(2, "0")}`,
+        title: "",
+        subtitle: "",
+        domain: "",
+        problem: "",
+        challenge: "",
+        capabilities: [],
+        ideas: [],
+        impact: [],
+        scenario: ""
+      };
+
+      const capsText = (Array.isArray(p.capabilities) ? p.capabilities : [])
+        .map((c) => {
+          if (typeof c === "string") return c;
+          const bullets = Array.isArray(c.bullets) ? c.bullets.join(" | ") : "";
+          return `${c.heading || "Module"}: ${bullets}`;
+        })
+        .join("\n");
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">${existing ? "Edit Problem Set" : "Create New Problem Set"}</span>
+              <h3 class="text-lg font-display font-bold text-white">${existing ? esc(p.title) : "New Challenge Track"}</h3>
+            </div>
+            <button onclick="closeModal()" class="text-muted hover:text-white p-1">✕</button>
+          </div>
+
+          <form onsubmit="saveProblemStatement(event, '${existing ? esc(p.id) : ""}')" class="space-y-3 max-h-[75vh] overflow-y-auto pr-1">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">Code *</label>
+                <input type="text" id="prob-ed-code" required value="${esc(p.code)}" placeholder="PROBLEM SET 07" class="input-dark font-mono text-xs" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-ui text-muted mb-1">Title *</label>
+                <input type="text" id="prob-ed-title" required value="${esc(p.title)}" placeholder="e.g., HEALTHGUARD AI" class="input-dark text-xs" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">Subtitle *</label>
+                <input type="text" id="prob-ed-subtitle" required value="${esc(p.subtitle)}" class="input-dark text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">Domain Tags</label>
+                <input type="text" id="prob-ed-domain" value="${esc(p.domain || "")}" placeholder="HealthTech | GenAI | Predictive" class="input-dark text-xs" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-ui text-muted mb-1">1. The Problem *</label>
+              <textarea id="prob-ed-problem" rows="3" required class="input-dark text-xs">${esc(p.problem)}</textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-ui text-muted mb-1">2. The Challenge *</label>
+              <textarea id="prob-ed-challenge" rows="3" required class="input-dark text-xs">${esc(p.challenge)}</textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-ui text-muted mb-1">3. Expected Capabilities (One module per line: Heading: Bullet 1 | Bullet 2)</label>
+              <textarea id="prob-ed-caps" rows="4" placeholder="AI Detection: Analyze images | Classify severity" class="input-dark text-xs font-mono">${esc(capsText)}</textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">4. Application Ideas (One per line)</label>
+                <textarea id="prob-ed-ideas" rows="3" class="input-dark text-xs">${esc((Array.isArray(p.ideas) ? p.ideas : []).join("\n"))}</textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-ui text-muted mb-1">5. Expected Impact (One per line)</label>
+                <textarea id="prob-ed-impact" rows="3" class="input-dark text-xs">${esc((Array.isArray(p.impact) ? p.impact : []).join("\n"))}</textarea>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-ui text-muted mb-1">6. Demonstration Scenario</label>
+              <textarea id="prob-ed-scenario" rows="2" class="input-dark text-xs">${esc(p.scenario || "")}</textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="btn-outline-lavender px-4 rounded-xl text-xs">Cancel</button>
+              <button type="submit" class="btn-lavender px-5 rounded-xl text-xs">Save Problem Set</button>
+            </div>
+          </form>
+        </div>
+      `, "max-w-2xl");
+    }
+    window.openProblemEditorModal = openProblemEditorModal;
+
+    async function saveProblemStatement(e, existingId) {
+      e.preventDefault();
+      if (!db || !state.isAdmin) return;
+      const id = existingId || "ps_" + Date.now();
+      const code = document.getElementById("prob-ed-code").value.trim();
+      const title = document.getElementById("prob-ed-title").value.trim();
+      const subtitle = document.getElementById("prob-ed-subtitle").value.trim();
+      const domain = document.getElementById("prob-ed-domain").value.trim();
+      const problem = document.getElementById("prob-ed-problem").value.trim();
+      const challenge = document.getElementById("prob-ed-challenge").value.trim();
+      const scenario = document.getElementById("prob-ed-scenario").value.trim();
+
+      const rawCapsLines = document
+        .getElementById("prob-ed-caps")
+        .value.split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const capabilities = rawCapsLines.map((line, idx) => {
+        const colonIdx = line.indexOf(":");
+        if (colonIdx > 0) {
+          const heading = line.slice(0, colonIdx).trim();
+          const bullets = line
+            .slice(colonIdx + 1)
+            .split("|")
+            .map((b) => b.trim())
+            .filter(Boolean);
+          return { heading, bullets };
+        }
+        return { heading: `Module ${idx + 1}`, bullets: [line] };
+      });
+
+      const ideas = document
+        .getElementById("prob-ed-ideas")
+        .value.split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const impact = document
+        .getElementById("prob-ed-impact")
+        .value.split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      try {
+        await setDoc(getDocRef(COL_PROBLEMS, id), {
+          id,
+          code,
+          title,
+          subtitle,
+          domain,
+          problem,
+          challenge,
+          capabilities,
+          ideas,
+          impact,
+          scenario
+        });
+        closeModal();
+        await syncAllFromFirestore(false);
+        broadcastCrossPortalPulse("PROBLEMS_UPDATED", `${title} problem set updated.`);
+        showToast("Problem set saved!");
+      } catch (err) {
+        showToast("Save failed: " + err.message, "error");
+      }
+    }
+    window.saveProblemStatement = saveProblemStatement;
+
+    function confirmDeleteProblem(probId) {
+      openConfirmModal(
+        "Delete Problem Set?",
+        "Are you sure you want to remove this problem set from the public list?",
+        async () => {
+          if (!db || !state.isAdmin) return;
+          try {
+            await deleteDoc(getDocRef(COL_PROBLEMS, probId));
+            await syncAllFromFirestore(false);
+            showToast("Problem set deleted.");
+          } catch (err) {
+            showToast("Delete failed: " + err.message, "error");
+          }
+        }
+      );
+    }
+    window.confirmDeleteProblem = confirmDeleteProblem;
+
+    function renderAdminPagesCmsTab() {
+      const cfg = state.config || DEFAULT_CONFIG;
+      const reqPage = cfg.requirementsPage || DEFAULT_CONFIG.requirementsPage;
+      const reqItems = Array.isArray(reqPage.items) ? reqPage.items : TECHNICAL_REQUIREMENTS;
+      const rulesPage = cfg.rulesPage || DEFAULT_CONFIG.rulesPage;
+      const rulesList = Array.isArray(cfg.rules) ? cfg.rules : DEFAULT_RULES;
+      const journeyPage = cfg.journeyPage || DEFAULT_CONFIG.journeyPage;
+      const criteria = Array.isArray(cfg.judgingCriteria) ? cfg.judgingCriteria : DEFAULT_CONFIG.judgingCriteria;
+      const totalMarks = criteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+
+      return `
+        <div class="space-y-6">
+          <!-- 1. Judging Rubric Editor -->
           <div class="card-dark rounded-[28px] p-6 space-y-4">
-            <h2 class="font-display font-bold text-xl text-white">Appointed Evaluators &amp; Access Codes</h2>
-            <div class="space-y-4">
-              ${state.judges
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Journey &amp; Evaluation Rubric</span>
+                <h2 class="font-display font-bold text-xl text-white">100-Point Judging Criteria &amp; Journey Headers</h2>
+              </div>
+              <span class="font-mono text-xs font-bold ${totalMarks === 100 ? "text-emerald-300" : "text-rose-300"}">
+                Total Weight: ${totalMarks} / 100 Marks
+              </span>
+            </div>
+
+            <form onsubmit="saveJourneyAndRubricCms(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Journey Page Title</label>
+                  <input type="text" id="cms-journey-title" value="${esc(journeyPage.title || "")}" class="input-dark text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Standings Section Title</label>
+                  <input type="text" id="cms-journey-standings" value="${esc(journeyPage.standingsTitle || "")}" class="input-dark text-xs" />
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-ui font-semibold text-white">Rubric Criteria (Name &amp; Weight)</span>
+                  <button type="button" onclick="addJudgingCriterionRow()" class="btn-outline-lavender px-3 py-1 min-h-[32px] rounded-xl text-xs">+ Add Criterion</button>
+                </div>
+                <div id="cms-rubric-rows" class="space-y-2">
+                  ${criteria
+                    .map(
+                      (c, idx) => `
+                      <div class="cms-rubric-row grid grid-cols-12 gap-2 items-center">
+                        <input type="hidden" class="rubric-id" value="${esc(c.id || `crit_${idx + 1}`)}" />
+                        <div class="col-span-8 sm:col-span-9">
+                          <input type="text" class="rubric-name input-dark text-xs" value="${esc(c.name)}" placeholder="Criterion Name" />
+                        </div>
+                        <div class="col-span-3 sm:col-span-2">
+                          <input type="number" class="rubric-weight input-dark font-mono text-xs" value="${esc(c.weight)}" min="1" max="100" />
+                        </div>
+                        <div class="col-span-1 text-right">
+                          <button type="button" onclick="this.closest('.cms-rubric-row').remove()" class="text-rose-300 hover:text-rose-200 px-2 py-1 text-xs">✕</button>
+                        </div>
+                      </div>
+                    `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <button type="submit" class="btn-lavender px-5 rounded-2xl text-xs">Save Journey &amp; Rubric</button>
+            </form>
+          </div>
+
+          <!-- 2. Technical Requirements CMS -->
+          <div class="card-dark rounded-[28px] p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Technical Standards Page</span>
+                <h2 class="font-display font-bold text-xl text-white">Minimum Functional &amp; Technical Requirements</h2>
+              </div>
+              <button type="button" onclick="addRequirementSectionRow()" class="btn-outline-lavender px-3 py-1.5 min-h-[34px] rounded-xl text-xs">+ Add Requirement Card</button>
+            </div>
+
+            <form onsubmit="saveRequirementsCms(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Page Title</label>
+                  <input type="text" id="cms-req-title" value="${esc(reqPage.title || "")}" class="input-dark text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Page Subtitle</label>
+                  <input type="text" id="cms-req-subtitle" value="${esc(reqPage.subtitle || "")}" class="input-dark text-xs" />
+                </div>
+              </div>
+
+              <div id="cms-req-rows" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${reqItems
+                  .map(
+                    (it, idx) => `
+                    <div class="cms-req-row card-elevated rounded-2xl p-3.5 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <input type="text" class="req-num input-dark font-mono text-xs w-16" value="${esc(it.num || String(idx + 1).padStart(2, "0"))}" />
+                        <input type="text" class="req-title input-dark text-xs flex-1" value="${esc(it.title)}" placeholder="Section Title" />
+                        <button type="button" onclick="this.closest('.cms-req-row').remove()" class="text-rose-300 hover:text-rose-200 px-2 text-xs">✕</button>
+                      </div>
+                      <textarea rows="3" class="req-points input-dark text-xs" placeholder="One bullet point per line">${esc((Array.isArray(it.points) ? it.points : []).join("\n"))}</textarea>
+                    </div>
+                  `
+                  )
+                  .join("")}
+              </div>
+
+              <button type="submit" class="btn-lavender px-5 rounded-2xl text-xs">Save Requirements Page</button>
+            </form>
+          </div>
+
+          <!-- 3. Rules & IP Policy CMS -->
+          <div class="card-dark rounded-[28px] p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Governance &amp; IP Policy</span>
+                <h2 class="font-display font-bold text-xl text-white">Official Rules, Copyrights &amp; Policy Sections</h2>
+              </div>
+              <button type="button" onclick="addRuleSectionRow()" class="btn-outline-lavender px-3 py-1.5 min-h-[34px] rounded-xl text-xs">+ Add Rule Section</button>
+            </div>
+
+            <form onsubmit="saveRulesCms(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Rules Page Title</label>
+                  <input type="text" id="cms-rules-title" value="${esc(rulesPage.title || "")}" class="input-dark text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Rules Page Subtitle</label>
+                  <input type="text" id="cms-rules-subtitle" value="${esc(rulesPage.subtitle || "")}" class="input-dark text-xs" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Copyright &amp; IP Policy Summary</label>
+                  <textarea id="cms-rules-ip-body" rows="2" class="input-dark text-xs">${esc(rulesPage.ipCardBody || cfg.copyrightSummary || "")}</textarea>
+                </div>
+                <div>
+                  <label class="block text-xs font-ui text-muted mb-1">Video-Only Evaluation Policy Summary</label>
+                  <textarea id="cms-rules-video-body" rows="2" class="input-dark text-xs">${esc(rulesPage.photoCardBody || cfg.videoEvaluationPolicyNote || "")}</textarea>
+                </div>
+              </div>
+
+              <div id="cms-rules-rows" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${rulesList
+                  .map(
+                    (r) => `
+                    <div class="cms-rule-row card-elevated rounded-2xl p-3.5 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <input type="text" class="rule-section input-dark text-xs flex-1" value="${esc(r.section)}" placeholder="Section Heading" />
+                        <button type="button" onclick="this.closest('.cms-rule-row').remove()" class="text-rose-300 hover:text-rose-200 px-2 text-xs">✕</button>
+                      </div>
+                      <textarea rows="3" class="rule-items input-dark text-xs" placeholder="One rule item per line">${esc((Array.isArray(r.items) ? r.items : []).join("\n"))}</textarea>
+                    </div>
+                  `
+                  )
+                  .join("")}
+              </div>
+
+              <button type="submit" class="btn-lavender px-5 rounded-2xl text-xs">Save Rules &amp; IP Page</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    window.addJudgingCriterionRow = function () {
+      const container = document.getElementById("cms-rubric-rows");
+      if (!container) return;
+      const idx = container.querySelectorAll(".cms-rubric-row").length + 1;
+      const div = document.createElement("div");
+      div.className = "cms-rubric-row grid grid-cols-12 gap-2 items-center";
+      div.innerHTML = `
+        <input type="hidden" class="rubric-id" value="crit_${Date.now()}" />
+        <div class="col-span-8 sm:col-span-9">
+          <input type="text" class="rubric-name input-dark text-xs" value="New Criterion ${idx}" placeholder="Criterion Name" />
+        </div>
+        <div class="col-span-3 sm:col-span-2">
+          <input type="number" class="rubric-weight input-dark font-mono text-xs" value="10" min="1" max="100" />
+        </div>
+        <div class="col-span-1 text-right">
+          <button type="button" onclick="this.closest('.cms-rubric-row').remove()" class="text-rose-300 hover:text-rose-200 px-2 py-1 text-xs">✕</button>
+        </div>
+      `;
+      container.appendChild(div);
+    };
+
+    window.addRequirementSectionRow = function () {
+      const container = document.getElementById("cms-req-rows");
+      if (!container) return;
+      const idx = container.querySelectorAll(".cms-req-row").length + 1;
+      const div = document.createElement("div");
+      div.className = "cms-req-row card-elevated rounded-2xl p-3.5 space-y-2";
+      div.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <input type="text" class="req-num input-dark font-mono text-xs w-16" value="${String(idx).padStart(2, "0")}" />
+          <input type="text" class="req-title input-dark text-xs flex-1" value="New Requirement" />
+          <button type="button" onclick="this.closest('.cms-req-row').remove()" class="text-rose-300 hover:text-rose-200 px-2 text-xs">✕</button>
+        </div>
+        <textarea rows="3" class="req-points input-dark text-xs" placeholder="One bullet point per line"></textarea>
+      `;
+      container.appendChild(div);
+    };
+
+    window.addRuleSectionRow = function () {
+      const container = document.getElementById("cms-rules-rows");
+      if (!container) return;
+      const idx = container.querySelectorAll(".cms-rule-row").length + 1;
+      const div = document.createElement("div");
+      div.className = "cms-rule-row card-elevated rounded-2xl p-3.5 space-y-2";
+      div.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <input type="text" class="rule-section input-dark text-xs flex-1" value="${idx}. New Policy Section" />
+          <button type="button" onclick="this.closest('.cms-rule-row').remove()" class="text-rose-300 hover:text-rose-200 px-2 text-xs">✕</button>
+        </div>
+        <textarea rows="3" class="rule-items input-dark text-xs" placeholder="One rule item per line"></textarea>
+      `;
+      container.appendChild(div);
+    };
+
+    window.saveJourneyAndRubricCms = async function (e) {
+      e.preventDefault();
+      if (!db || !state.isAdmin) return;
+      const rows = document.querySelectorAll(".cms-rubric-row");
+      const judgingCriteria = [];
+      rows.forEach((r, idx) => {
+        const name = r.querySelector(".rubric-name")?.value.trim();
+        const weight = Number(r.querySelector(".rubric-weight")?.value || 0);
+        const id = r.querySelector(".rubric-id")?.value || `crit_${idx + 1}`;
+        if (name) {
+          judgingCriteria.push({ id, name, weight });
+        }
+      });
+      try {
+        await setDoc(
+          getDocRef(COL_CONFIG, "main"),
+          {
+            journeyPage: {
+              ...(state.config?.journeyPage || DEFAULT_CONFIG.journeyPage),
+              title: document.getElementById("cms-journey-title").value.trim(),
+              standingsTitle: document.getElementById("cms-journey-standings").value.trim()
+            },
+            judgingCriteria
+          },
+          { merge: true }
+        );
+        await syncAllFromFirestore(false);
+        showToast("Journey & Judging Rubric saved!");
+      } catch (err) {
+        showToast("Save failed: " + err.message, "error");
+      }
+    };
+
+    window.saveRequirementsCms = async function (e) {
+      e.preventDefault();
+      if (!db || !state.isAdmin) return;
+      const rows = document.querySelectorAll(".cms-req-row");
+      const items = [];
+      rows.forEach((r, idx) => {
+        const num = r.querySelector(".req-num")?.value.trim() || String(idx + 1).padStart(2, "0");
+        const title = r.querySelector(".req-title")?.value.trim();
+        const points = (r.querySelector(".req-points")?.value || "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (title) {
+          items.push({ num, title, points });
+        }
+      });
+      try {
+        await setDoc(
+          getDocRef(COL_CONFIG, "main"),
+          {
+            requirementsPage: {
+              ...(state.config?.requirementsPage || DEFAULT_CONFIG.requirementsPage),
+              title: document.getElementById("cms-req-title").value.trim(),
+              subtitle: document.getElementById("cms-req-subtitle").value.trim(),
+              items
+            }
+          },
+          { merge: true }
+        );
+        await syncAllFromFirestore(false);
+        showToast("Requirements page updated!");
+      } catch (err) {
+        showToast("Save failed: " + err.message, "error");
+      }
+    };
+
+    window.saveRulesCms = async function (e) {
+      e.preventDefault();
+      if (!db || !state.isAdmin) return;
+      const rows = document.querySelectorAll(".cms-rule-row");
+      const rules = [];
+      rows.forEach((r) => {
+        const section = r.querySelector(".rule-section")?.value.trim();
+        const items = (r.querySelector(".rule-items")?.value || "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (section) {
+          rules.push({ section, items });
+        }
+      });
+      const ipCardBody = document.getElementById("cms-rules-ip-body").value.trim();
+      const photoCardBody = document.getElementById("cms-rules-video-body").value.trim();
+
+      try {
+        await setDoc(
+          getDocRef(COL_CONFIG, "main"),
+          {
+            copyrightSummary: ipCardBody,
+            videoEvaluationPolicyNote: photoCardBody,
+            rulesPage: {
+              ...(state.config?.rulesPage || DEFAULT_CONFIG.rulesPage),
+              title: document.getElementById("cms-rules-title").value.trim(),
+              subtitle: document.getElementById("cms-rules-subtitle").value.trim(),
+              ipCardBody,
+              photoCardBody
+            },
+            rules
+          },
+          { merge: true }
+        );
+        await syncAllFromFirestore(false);
+        showToast("Rules & IP Policy updated!");
+      } catch (err) {
+        showToast("Save failed: " + err.message, "error");
+      }
+    };
+
+    // Direct Image Upload Helpers for Logos, Event Heads, Evaluators, and Minds
+    async function uploadBrandLogoFile(event, fieldName) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !db || !state.isAdmin) return;
+      try {
+        const dataUrl = await compressImageFile(file, 640, true);
+        await setDoc(getDocRef(COL_CONFIG, "main"), { [fieldName]: dataUrl }, { merge: true });
+        await syncAllFromFirestore(false);
+        showToast("Brand logo uploaded and updated across all pages!");
+      } catch (err) {
+        showToast("Logo upload failed: " + err.message, "error");
+      }
+    }
+    window.uploadBrandLogoFile = uploadBrandLogoFile;
+
+    async function resetBrandLogoToDefault(fieldName) {
+      if (!db || !state.isAdmin) return;
+      try {
+        await setDoc(getDocRef(COL_CONFIG, "main"), { [fieldName]: "" }, { merge: true });
+        await syncAllFromFirestore(false);
+        showToast("Logo reset to default vector graphic.");
+      } catch (err) {
+        showToast("Reset failed: " + err.message, "error");
+      }
+    }
+    window.resetBrandLogoToDefault = resetBrandLogoToDefault;
+
+    async function uploadEventHeadPhoto(event, headIndex) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !db || !state.isAdmin) return;
+      try {
+        const dataUrl = await compressImageFile(file, 480, false);
+        const heads = getEventHeadsList();
+        heads[headIndex] = { ...heads[headIndex], photoUrl: dataUrl };
+        await setDoc(getDocRef(COL_CONFIG, "main"), { eventHeads: heads }, { merge: true });
+        await syncAllFromFirestore(false);
+        showToast("Event Head photo uploaded!");
+      } catch (err) {
+        showToast("Photo upload failed: " + err.message, "error");
+      }
+    }
+    window.uploadEventHeadPhoto = uploadEventHeadPhoto;
+
+    async function saveEventHeadDetails(e, headIndex) {
+      e.preventDefault();
+      if (!db || !state.isAdmin) return;
+      try {
+        const heads = getEventHeadsList();
+        const phoneDisplay = document.getElementById(`eh-phone-${headIndex}`).value.trim();
+        const waDigits = normalizeWhatsAppDigits(phoneDisplay);
+        heads[headIndex] = {
+          ...heads[headIndex],
+          name: document.getElementById(`eh-name-${headIndex}`).value.trim(),
+          role: document.getElementById(`eh-role-${headIndex}`).value.trim(),
+          phoneDisplay,
+          whatsapp: waDigits || heads[headIndex].whatsapp,
+          tel: waDigits ? `+${waDigits}` : heads[headIndex].tel
+        };
+        await setDoc(getDocRef(COL_CONFIG, "main"), { eventHeads: heads }, { merge: true });
+        await syncAllFromFirestore(false);
+        showToast("Event Head profile saved!");
+      } catch (err) {
+        showToast("Save failed: " + err.message, "error");
+      }
+    }
+    window.saveEventHeadDetails = saveEventHeadDetails;
+
+    async function uploadJudgePhotoFile(event, judgeId) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !db || !state.isAdmin) return;
+      try {
+        const dataUrl = await compressImageFile(file, 520, false);
+        await updateDoc(getDocRef(COL_JUDGES, judgeId), { photoUrl: dataUrl });
+        await syncAllFromFirestore(false);
+        showToast("Evaluator photo uploaded!");
+      } catch (err) {
+        showToast("Photo upload failed: " + err.message, "error");
+      }
+    }
+    window.uploadJudgePhotoFile = uploadJudgePhotoFile;
+
+    async function clearJudgePhotoFile(judgeId) {
+      if (!db || !state.isAdmin) return;
+      try {
+        await updateDoc(getDocRef(COL_JUDGES, judgeId), { photoUrl: "" });
+        await syncAllFromFirestore(false);
+        showToast("Evaluator photo removed.");
+      } catch (err) {
+        showToast("Remove failed: " + err.message, "error");
+      }
+    }
+    window.clearJudgePhotoFile = clearJudgePhotoFile;
+
+    async function addNewEvaluator() {
+      if (!db || !state.isAdmin) return;
+      const idx = state.judges.length + 1;
+      const id = "judge_" + Date.now();
+      try {
+        await setDoc(getDocRef(COL_JUDGES, id), {
+          id,
+          seatLabel: `Evaluator 0${idx}`,
+          name: `Evaluator 0${idx}`,
+          title: "Domain Expert & Evaluator",
+          role: "Evaluator",
+          company: "Industry & Academia Panel",
+          qualification: "MS / PhD",
+          expertise: ["Generative AI", "System Architecture"],
+          photoUrl: "",
+          accessCode: `JUDGE0${idx}`
+        });
+        await syncAllFromFirestore(false);
+        showToast("New Evaluator added!");
+      } catch (err) {
+        showToast("Failed to add evaluator: " + err.message, "error");
+      }
+    }
+    window.addNewEvaluator = addNewEvaluator;
+
+    function confirmDeleteEvaluator(judgeId) {
+      openConfirmModal(
+        "Remove Evaluator?",
+        "Are you sure you want to remove this evaluator from the panel?",
+        async () => {
+          if (!db || !state.isAdmin) return;
+          try {
+            await deleteDoc(getDocRef(COL_JUDGES, judgeId));
+            await syncAllFromFirestore(false);
+            showToast("Evaluator removed.");
+          } catch (err) {
+            showToast("Delete failed: " + err.message, "error");
+          }
+        }
+      );
+    }
+    window.confirmDeleteEvaluator = confirmDeleteEvaluator;
+
+    async function uploadMindPhotoFile(event, mindId) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !db || !state.isAdmin) return;
+      try {
+        const dataUrl = await compressImageFile(file, 520, false);
+        await updateDoc(getDocRef(COL_MINDS, mindId), { photoUrl: dataUrl });
+        await syncAllFromFirestore(false);
+        showToast("Faculty photo uploaded!");
+      } catch (err) {
+        showToast("Photo upload failed: " + err.message, "error");
+      }
+    }
+    window.uploadMindPhotoFile = uploadMindPhotoFile;
+
+    async function clearMindPhotoFile(mindId) {
+      if (!db || !state.isAdmin) return;
+      try {
+        await updateDoc(getDocRef(COL_MINDS, mindId), { photoUrl: "" });
+        await syncAllFromFirestore(false);
+        showToast("Faculty photo removed.");
+      } catch (err) {
+        showToast("Remove failed: " + err.message, "error");
+      }
+    }
+    window.clearMindPhotoFile = clearMindPhotoFile;
+
+    async function addNewMindProfile() {
+      if (!db || !state.isAdmin) return;
+      const idx = state.minds.length + 1;
+      const id = "mind_" + Date.now();
+      try {
+        await setDoc(getDocRef(COL_MINDS, id), {
+          id,
+          order: idx,
+          name: `Faculty Mentor 0${idx}`,
+          title: "Department of Computer Science",
+          role: "Faculty Mentor",
+          department: "COMSATS University Islamabad, Sahiwal Campus",
+          qualification: "MS / PhD",
+          focusArea: "Artificial Intelligence & Student Innovation",
+          photoUrl: ""
+        });
+        await syncAllFromFirestore(false);
+        showToast("New Faculty Mentor card added!");
+      } catch (err) {
+        showToast("Failed to add profile: " + err.message, "error");
+      }
+    }
+    window.addNewMindProfile = addNewMindProfile;
+
+    function confirmDeleteMindProfile(mindId) {
+      openConfirmModal(
+        "Remove Faculty Profile?",
+        "Are you sure you want to remove this profile from Minds Behind GenAI Mastermind?",
+        async () => {
+          if (!db || !state.isAdmin) return;
+          try {
+            await deleteDoc(getDocRef(COL_MINDS, mindId));
+            await syncAllFromFirestore(false);
+            showToast("Faculty profile removed.");
+          } catch (err) {
+            showToast("Delete failed: " + err.message, "error");
+          }
+        }
+      );
+    }
+    window.confirmDeleteMindProfile = confirmDeleteMindProfile;
+
+    function renderAdminEvaluatorsAndMindsTab() {
+      const heads = getEventHeadsList();
+      return `
+        <div class="space-y-6">
+          <!-- Brand Logos Upload Manager -->
+          <div class="card-dark rounded-[28px] p-6 space-y-4">
+            <div>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Direct Logo Upload • Transparent PNG Supported</span>
+              <h2 class="font-display font-bold text-xl text-white mt-0.5">Site &amp; Event Brand Logos</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="card-elevated rounded-2xl p-4 space-y-3">
+                <div class="text-xs font-ui font-semibold text-white">1. DATUM Society Logo</div>
+                <div class="bg-white/95 p-2 rounded-xl flex items-center justify-center h-16">
+                  ${renderDatumLogoHtml("h-12 w-auto")}
+                </div>
+                <input type="file" accept="image/*" onchange="uploadBrandLogoFile(event, 'datumLogoUrl')" class="input-dark text-xs" />
+                <button type="button" onclick="resetBrandLogoToDefault('datumLogoUrl')" class="btn-outline-lavender w-full rounded-xl text-xs min-h-[34px]">Reset Default</button>
+              </div>
+
+              <div class="card-elevated rounded-2xl p-4 space-y-3">
+                <div class="text-xs font-ui font-semibold text-white">2. COMSATS University Logo</div>
+                <div class="w-16 h-16 mx-auto rounded-full bg-white p-1 overflow-hidden">
+                  ${renderComsatsLogoHtml()}
+                </div>
+                <input type="file" accept="image/*" onchange="uploadBrandLogoFile(event, 'comsatsLogoUrl')" class="input-dark text-xs" />
+                <button type="button" onclick="resetBrandLogoToDefault('comsatsLogoUrl')" class="btn-outline-lavender w-full rounded-xl text-xs min-h-[34px]">Reset Default</button>
+              </div>
+
+              <div class="card-elevated rounded-2xl p-4 space-y-3">
+                <div class="text-xs font-ui font-semibold text-white">3. GenAI Mastermind Emblem</div>
+                <div class="bg-black/30 p-2 rounded-xl flex items-center justify-center h-16">
+                  ${renderMastermindLogoHtml("preview")}
+                </div>
+                <input type="file" accept="image/*" onchange="uploadBrandLogoFile(event, 'mastermindLogoUrl')" class="input-dark text-xs" />
+                <button type="button" onclick="resetBrandLogoToDefault('mastermindLogoUrl')" class="btn-outline-lavender w-full rounded-xl text-xs min-h-[34px]">Reset Default</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DATUM Society Event Heads -->
+          <div class="card-dark rounded-[28px] p-6 space-y-4">
+            <div>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Student Organizing Committee</span>
+              <h2 class="font-display font-bold text-xl text-white mt-0.5">DATUM Society Event Heads</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${heads
                 .map(
-                  (j) => `
-                  <form onsubmit="saveJudgeProfile(event, '${esc(j.id)}')" class="card-elevated rounded-2xl p-4 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                      <span class="font-mono text-xs text-datum-cyan">${esc(j.seatLabel || j.id)}</span>
-                      <span class="font-mono text-xs text-datum-amber">Code: ${esc(j.accessCode)}</span>
+                  (h, idx) => `
+                  <form onsubmit="saveEventHeadDetails(event, ${idx})" class="card-elevated rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center gap-3">
+                      ${renderEventHeadPicture(h, "w-14 h-14")}
+                      <div class="flex-1 min-w-0">
+                        <label class="block text-[11px] font-ui text-datum-cyan mb-1">Upload Event Head Photo</label>
+                        <input type="file" accept="image/*" onchange="uploadEventHeadPhoto(event, ${idx})" class="input-dark text-xs min-h-[36px] py-1.5" />
+                      </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input type="text" id="j-name-${esc(j.id)}" value="${esc(j.name)}" placeholder="Evaluator Name" class="input-dark text-xs" />
-                      <input type="text" id="j-code-${esc(j.id)}" value="${esc(j.accessCode)}" placeholder="Access Code" class="input-dark text-xs font-mono" />
+                      <input type="text" id="eh-name-${idx}" value="${esc(h.name)}" placeholder="Full Name" class="input-dark text-xs" />
+                      <input type="text" id="eh-role-${idx}" value="${esc(h.role)}" placeholder="Role Title" class="input-dark text-xs" />
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input type="text" id="j-title-${esc(j.id)}" value="${esc(j.title || "")}" placeholder="Designation / Title" class="input-dark text-xs" />
-                      <input type="text" id="j-company-${esc(j.id)}" value="${esc(j.company || "")}" placeholder="Company / University" class="input-dark text-xs" />
-                    </div>
-                    <input type="text" id="j-qual-${esc(j.id)}" value="${esc(j.qualification || "")}" placeholder="Qualification" class="input-dark text-xs" />
-                    <input type="url" id="j-photo-${esc(j.id)}" value="${esc(j.photoUrl || "")}" placeholder="Photo URL (Optional)" class="input-dark text-xs" />
-                    <button type="submit" class="btn-outline-lavender w-full rounded-xl text-xs">Save Evaluator</button>
+                    <input type="text" id="eh-phone-${idx}" value="${esc(h.phoneDisplay)}" placeholder="+92 3XX XXXXXXX" class="input-dark font-mono text-xs" />
+                    <button type="submit" class="btn-outline-lavender w-full rounded-xl text-xs">Save Event Head</button>
                   </form>
                 `
                 )
@@ -6541,26 +7657,107 @@
             </div>
           </div>
 
-          <!-- Minds Behind Challenge Editor -->
-          <div class="card-dark rounded-[28px] p-6 space-y-4">
-            <h2 class="font-display font-bold text-xl text-white">Minds Behind GenAI Mastermind</h2>
-            <div class="space-y-4">
-              ${state.minds
-                .map(
-                  (m) => `
-                  <form onsubmit="saveMindProfile(event, '${esc(m.id)}')" class="card-elevated rounded-2xl p-4 space-y-2.5">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input type="text" id="m-name-${esc(m.id)}" value="${esc(m.name)}" placeholder="Faculty Name" class="input-dark text-xs" />
-                      <input type="text" id="m-role-${esc(m.id)}" value="${esc(m.role || "")}" placeholder="Role (e.g. Patron)" class="input-dark text-xs" />
-                    </div>
-                    <input type="text" id="m-title-${esc(m.id)}" value="${esc(m.title || "")}" placeholder="Academic Title" class="input-dark text-xs" />
-                    <input type="text" id="m-qual-${esc(m.id)}" value="${esc(m.qualification || "")}" placeholder="Qualification" class="input-dark text-xs" />
-                    <input type="url" id="m-photo-${esc(m.id)}" value="${esc(m.photoUrl || "")}" placeholder="Photo URL (Optional)" class="input-dark text-xs" />
-                    <button type="submit" class="btn-outline-lavender w-full rounded-xl text-xs">Save Faculty Profile</button>
-                  </form>
-                `
-                )
-                .join("")}
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Evaluators Editor (Direct Image Upload, No URL Input) -->
+            <div class="card-dark rounded-[28px] p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="font-display font-bold text-xl text-white">Appointed Evaluators</h2>
+                <button type="button" onclick="addNewEvaluator()" class="btn-lavender px-3.5 min-h-[36px] rounded-xl text-xs">+ Add Evaluator</button>
+              </div>
+              <div class="space-y-4">
+                ${state.judges
+                  .map(
+                    (j) => `
+                    <form onsubmit="saveJudgeProfile(event, '${esc(j.id)}')" class="card-elevated rounded-2xl p-4 space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <span class="font-mono text-xs text-datum-cyan">${esc(j.seatLabel || j.id)}</span>
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-xs text-datum-amber">Code: ${esc(j.accessCode)}</span>
+                          <button type="button" onclick="confirmDeleteEvaluator('${esc(j.id)}')" class="text-rose-300 hover:text-rose-200 text-xs px-1.5">Delete</button>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-3">
+                        ${
+                          j.photoUrl
+                            ? `<img src="${esc(j.photoUrl)}" alt="${esc(j.name)}" class="w-14 h-16 rounded-xl object-cover object-top border border-white/20 shrink-0" />`
+                            : `<div class="w-14 h-16 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center font-ui text-[10px] text-muted shrink-0">No Photo</div>`
+                        }
+                        <div class="flex-1 min-w-0 space-y-1">
+                          <label class="block text-[11px] font-ui text-datum-cyan">Upload Evaluator Photo</label>
+                          <input type="file" accept="image/*" onchange="uploadJudgePhotoFile(event, '${esc(j.id)}')" class="input-dark text-xs min-h-[36px] py-1.5" />
+                          ${
+                            j.photoUrl
+                              ? `<button type="button" onclick="clearJudgePhotoFile('${esc(j.id)}')" class="text-[11px] text-rose-300 hover:underline">Remove Photo</button>`
+                              : ""
+                          }
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" id="j-name-${esc(j.id)}" value="${esc(j.name)}" placeholder="Evaluator Name" class="input-dark text-xs" />
+                        <input type="text" id="j-code-${esc(j.id)}" value="${esc(j.accessCode)}" placeholder="Access Code" class="input-dark text-xs font-mono" />
+                      </div>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" id="j-title-${esc(j.id)}" value="${esc(j.title || "")}" placeholder="Designation / Title" class="input-dark text-xs" />
+                        <input type="text" id="j-company-${esc(j.id)}" value="${esc(j.company || "")}" placeholder="Company / University" class="input-dark text-xs" />
+                      </div>
+                      <input type="text" id="j-qual-${esc(j.id)}" value="${esc(j.qualification || "")}" placeholder="Qualification" class="input-dark text-xs" />
+                      <input type="text" id="j-exp-${esc(j.id)}" value="${esc(normalizeExpertiseList(j.expertise).join(", "))}" placeholder="Expertise tags (comma separated)" class="input-dark text-xs" />
+                      <button type="submit" class="btn-outline-lavender w-full rounded-xl text-xs">Save Evaluator</button>
+                    </form>
+                  `
+                  )
+                  .join("")}
+              </div>
+            </div>
+
+            <!-- Minds Behind Challenge Editor (Direct Image Upload, No URL Input) -->
+            <div class="card-dark rounded-[28px] p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="font-display font-bold text-xl text-white">Minds Behind GenAI Mastermind</h2>
+                <button type="button" onclick="addNewMindProfile()" class="btn-lavender px-3.5 min-h-[36px] rounded-xl text-xs">+ Add Faculty</button>
+              </div>
+              <div class="space-y-4">
+                ${state.minds
+                  .map(
+                    (m) => `
+                    <form onsubmit="saveMindProfile(event, '${esc(m.id)}')" class="card-elevated rounded-2xl p-4 space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <span class="font-ui text-xs font-semibold text-datum-amber">${esc(m.role || "Faculty Mentor")}</span>
+                        <button type="button" onclick="confirmDeleteMindProfile('${esc(m.id)}')" class="text-rose-300 hover:text-rose-200 text-xs px-1.5">Delete</button>
+                      </div>
+
+                      <div class="flex items-center gap-3">
+                        ${
+                          m.photoUrl
+                            ? `<img src="${esc(m.photoUrl)}" alt="${esc(m.name)}" class="w-14 h-14 rounded-xl object-cover object-top border border-amber-400/40 shrink-0" />`
+                            : `<div class="w-14 h-14 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center font-ui text-[10px] text-muted shrink-0">No Photo</div>`
+                        }
+                        <div class="flex-1 min-w-0 space-y-1">
+                          <label class="block text-[11px] font-ui text-datum-amber">Upload Faculty Photo</label>
+                          <input type="file" accept="image/*" onchange="uploadMindPhotoFile(event, '${esc(m.id)}')" class="input-dark text-xs min-h-[36px] py-1.5" />
+                          ${
+                            m.photoUrl
+                              ? `<button type="button" onclick="clearMindPhotoFile('${esc(m.id)}')" class="text-[11px] text-rose-300 hover:underline">Remove Photo</button>`
+                              : ""
+                          }
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" id="m-name-${esc(m.id)}" value="${esc(m.name)}" placeholder="Faculty Name" class="input-dark text-xs" />
+                        <input type="text" id="m-role-${esc(m.id)}" value="${esc(m.role || "")}" placeholder="Role (e.g. Patron)" class="input-dark text-xs" />
+                      </div>
+                      <input type="text" id="m-title-${esc(m.id)}" value="${esc(m.title || "")}" placeholder="Academic Title" class="input-dark text-xs" />
+                      <input type="text" id="m-qual-${esc(m.id)}" value="${esc(m.qualification || "")}" placeholder="Qualification" class="input-dark text-xs" />
+                      <input type="text" id="m-focus-${esc(m.id)}" value="${esc(m.focusArea || "")}" placeholder="Focus Area / Description" class="input-dark text-xs" />
+                      <button type="submit" class="btn-outline-lavender w-full rounded-xl text-xs">Save Faculty Profile</button>
+                    </form>
+                  `
+                  )
+                  .join("")}
+              </div>
             </div>
           </div>
         </div>
@@ -6570,6 +7767,11 @@
     async function saveJudgeProfile(e, judgeId) {
       e.preventDefault();
       if (!db || !state.isAdmin) return;
+      const expRaw = document.getElementById(`j-exp-${judgeId}`)?.value || "";
+      const expertise = expRaw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       try {
         await updateDoc(getDocRef(COL_JUDGES, judgeId), {
           name: document.getElementById(`j-name-${judgeId}`).value.trim(),
@@ -6577,7 +7779,7 @@
           title: document.getElementById(`j-title-${judgeId}`).value.trim(),
           company: document.getElementById(`j-company-${judgeId}`).value.trim(),
           qualification: document.getElementById(`j-qual-${judgeId}`).value.trim(),
-          photoUrl: document.getElementById(`j-photo-${judgeId}`).value.trim()
+          expertise
         });
         await syncAllFromFirestore(false);
         showToast("Evaluator profile updated.");
@@ -6596,7 +7798,7 @@
           role: document.getElementById(`m-role-${mindId}`).value.trim(),
           title: document.getElementById(`m-title-${mindId}`).value.trim(),
           qualification: document.getElementById(`m-qual-${mindId}`).value.trim(),
-          photoUrl: document.getElementById(`m-photo-${mindId}`).value.trim()
+          focusArea: document.getElementById(`m-focus-${mindId}`)?.value.trim() || ""
         });
         await syncAllFromFirestore(false);
         showToast("Faculty profile updated.");

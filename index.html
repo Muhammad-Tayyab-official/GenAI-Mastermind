@@ -1594,6 +1594,12 @@
       tagline: "With Great Tools Comes Great Responsibility.",
       registrationDeadline: "15 December 2026 — 11:59 PM PKT",
       submissionDeadline: "28 December 2026 — 11:59 PM PKT",
+      liveTimer: {
+        mode: "both",
+        label: "Live Challenge Countdown",
+        registrationTargetIso: "2026-12-15T23:59",
+        submissionTargetIso: "2026-12-28T23:59"
+      },
       evaluationModeLabel: "3-Min Demo Video & Deliverables Review",
       participationFormatLabel: "Participant Only • CUI Sahiwal",
       datumLogoUrl: "",
@@ -2053,6 +2059,7 @@
       return {
         ...DEFAULT_CONFIG,
         ...data,
+        liveTimer: { ...DEFAULT_CONFIG.liveTimer, ...(data.liveTimer || {}) },
         mastermind: { ...DEFAULT_CONFIG.mastermind, ...(data.mastermind || {}) },
         requirementsPage: {
           ...DEFAULT_CONFIG.requirementsPage,
@@ -3417,6 +3424,9 @@
         ? state.teams.find((t) => t.id === cfg.mastermind.teamId)
         : null;
       const crownedStudentName = crownedEntry ? getEntryDisplayName(crownedEntry) : "";
+      const hasAnyPoster = state.announcements.some((a) =>
+        Boolean(a.posterImage && String(a.posterImage).trim())
+      );
 
       return `
         <div class="space-y-12 sm:space-y-16">
@@ -3526,12 +3536,14 @@
                   <div class="font-semibold text-datum-amber mt-1.5 text-sm">Single Participant • 1 GenAI Mastermind</div>
                 </div>
               </div>
+
+              ${renderLiveCountdownSection()}
             </div>
           </section>
 
-          <!-- 2. LIVE ANNOUNCEMENTS & POSTERS STACK (ADAPTIVE DIMENSIONS) + SINGLE MASTERMIND AWARD POOL -->
-          <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start reveal-on-scroll">
-            <div id="announcements-section" class="lg:col-span-8 card-dark rounded-[28px] p-6 sm:p-7 space-y-5">
+          <!-- 2. LIVE ANNOUNCEMENTS & POSTERS STACK + GENAI MASTERMIND AWARD (AUTO-STACKS BELOW WHEN POSTER IS UPLOADED) -->
+          <section class="${hasAnyPoster ? "space-y-6" : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"} reveal-on-scroll">
+            <div id="announcements-section" class="${hasAnyPoster ? "w-full" : "lg:col-span-8"} card-dark rounded-[28px] p-6 sm:p-7 space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
                 <div>
                   <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Live Event Feed • Newest on Top</span>
@@ -3551,8 +3563,8 @@
               }
             </div>
 
-            <div id="prizes-section" data-tilt-3d data-tilt-max="3.5" class="lg:col-span-4 datum-banner-surface rounded-[28px] p-6 sm:p-7 flex flex-col justify-between space-y-5">
-              <div class="space-y-2.5">
+            <div id="prizes-section" data-tilt-3d data-tilt-max="3" class="${hasAnyPoster ? "w-full" : "lg:col-span-4"} datum-banner-surface rounded-[28px] p-6 sm:p-7 ${hasAnyPoster ? "grid grid-cols-1 lg:grid-cols-12 gap-6 items-center" : "flex flex-col justify-between space-y-5"}">
+              <div class="${hasAnyPoster ? "lg:col-span-6" : ""} space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Champion Recognition</span>
                   <span class="px-3 py-0.5 rounded-full bg-white/10 border border-amber-400/25 font-ui font-semibold text-xs text-white/90">
@@ -3564,85 +3576,133 @@
                 <p class="text-xs text-white/80 leading-relaxed">${esc(cfg.prizePoolNote)}</p>
               </div>
 
-              ${
-                state.prizes.length
-                  ? `<div class="space-y-2.5">
-                      ${state.prizes
-                        .map(
-                          (pr) => `
-                          <div class="px-4 py-3 rounded-2xl bg-black/25 border border-amber-400/25 space-y-0.5">
-                            <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                              <span class="font-semibold text-white">${esc(pr.title)}</span>
-                              <span class="font-mono font-bold text-datum-amber">${esc(pr.amount)}</span>
+              <div class="${hasAnyPoster ? "lg:col-span-6" : ""}">
+                ${
+                  state.prizes.length
+                    ? `<div class="space-y-2.5">
+                        ${state.prizes
+                          .map(
+                            (pr) => `
+                            <div class="px-4 py-3 rounded-2xl bg-black/25 border border-amber-400/25 space-y-0.5">
+                              <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                                <span class="font-semibold text-white">${esc(pr.title)}</span>
+                                <span class="font-mono font-bold text-datum-amber">${esc(pr.amount)}</span>
+                              </div>
+                              ${pr.subtitle ? `<p class="text-[11px] text-muted">${esc(pr.subtitle)}</p>` : ""}
                             </div>
-                            ${pr.subtitle ? `<p class="text-[11px] text-muted">${esc(pr.subtitle)}</p>` : ""}
-                          </div>
-                        `
-                        )
-                        .join("")}
-                    </div>`
-                  : `<div class="rounded-2xl bg-black/25 border border-amber-400/25 p-4 text-xs text-white/80 leading-relaxed">
-                      Only ONE top-scoring participant will be crowned the official <strong>GenAI Mastermind</strong>. Award specifics will appear here once finalized by the Organizing Committee.
-                    </div>`
-              }
-            </div>
-          </section>
-
-          <!-- 3. ULTRA-MINIMAL SINGLE-BAR PROBLEM TRACKS RIBBON -->
-          <section class="card-dark rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 reveal-on-scroll">
-            <div class="flex flex-wrap items-center gap-2 min-w-0">
-              <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 font-ui text-xs font-semibold text-datum-amber shrink-0">
-                ${state.problems.length} Problem Sets
-              </span>
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                ${state.problems
-                  .map(
-                    (p) => `
-                    <button onclick="selectProblemTab('${esc(p.id)}'); navigate('problems');" class="px-2.5 py-1 rounded-xl bg-white/[0.05] hover:bg-amber-500/15 border border-amber-400/20 hover:border-amber-400/55 text-xs font-ui text-white/90 hover:text-datum-amber transition whitespace-nowrap shrink-0">
-                      <span class="font-mono text-datum-amber font-semibold">${esc(p.code.replace("PROBLEM SET ", "PS-"))}</span> ${esc(p.title)}
-                    </button>
-                  `
-                  )
-                  .join("")}
+                          `
+                          )
+                          .join("")}
+                      </div>`
+                    : `<div class="rounded-2xl bg-black/25 border border-amber-400/25 p-4 text-xs text-white/80 leading-relaxed">
+                        Only ONE top-scoring participant will be crowned the official <strong>GenAI Mastermind</strong>. Award specifics will appear here once finalized by the Organizing Committee.
+                      </div>`
+                }
               </div>
             </div>
-            <button onclick="navigate('problems')" class="btn-outline-lavender px-3.5 py-1.5 min-h-[34px] rounded-xl text-xs font-ui border-amber-400/35 hover:border-amber-400/70 shrink-0 self-start lg:self-auto">
-              Dedicated Problem Pages →
-            </button>
           </section>
 
-          <!-- 4. OFFICIAL EVALUATORS SECTION -->
+          <!-- 3. GENAI MASTERMIND HALL OF FAME BANNER -->
+          <section class="datum-banner-surface rounded-[28px] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5 reveal-on-scroll">
+            <div class="space-y-2 max-w-2xl">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-amber-400/30 font-ui text-xs font-semibold text-datum-amber">
+                <span class="w-1.5 h-1.5 rounded-full ${mastermindDeclared ? "bg-emerald-400" : "bg-amber-400 animate-ping"}"></span>
+                <span>${mastermindDeclared ? "Official Champion Crowned" : "Single Champion Title • Coming Soon"}</span>
+              </div>
+              <h2 class="text-xl sm:text-2xl font-display font-bold text-white">
+                ${
+                  mastermindDeclared && crownedEntry
+                    ? `GenAI Mastermind 2026: ${esc(crownedStudentName)} (${esc(crownedEntry.headRegNo)})`
+                    : "Who Will Be Crowned the Single GenAI Mastermind?"
+                }
+              </h2>
+              <p class="text-xs sm:text-sm text-white/85 leading-relaxed">
+                ${
+                  mastermindDeclared && crownedEntry
+                    ? esc(cfg.mastermind?.citation || "Officially verified and crowned by the DATUM Society Organizing Committee.")
+                    : "Only ONE top-scoring participant across COMSATS University Islamabad, Sahiwal Campus will earn the GenAI Mastermind title after evaluator review of submitted 3-minute demo videos."
+                }
+              </p>
+            </div>
+            <div class="shrink-0">
+              <button onclick="navigate('mastermind')" class="btn-lavender px-6 rounded-2xl text-xs sm:text-sm">
+                ${mastermindDeclared ? "View Champion Showcase ★" : "Explore Mastermind Protocol →"}
+              </button>
+            </div>
+          </section>
+
+          <!-- 4. OFFICIAL PROBLEM SETS OVERVIEW -->
+          <section id="problem-tracks-section" class="space-y-4 reveal-on-scroll">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Real-World Domains • Pakistan Context</span>
+                <h2 class="text-2xl sm:text-3xl font-display font-bold text-white mt-0.5">Official Challenge Problem Sets</h2>
+              </div>
+              <button onclick="navigate('problems')" class="btn-outline-lavender px-4 rounded-2xl text-xs self-start sm:self-auto">
+                View Full Specifications →
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${state.problems
+                .map(
+                  (p) => `
+                  <article
+                    onclick="selectProblemTab('${esc(p.id)}'); navigate('problems');"
+                    role="button"
+                    tabindex="0"
+                    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectProblemTab('${esc(p.id)}');navigate('problems');}"
+                    data-tilt-3d
+                    data-tilt-max="3"
+                    class="card-dark rounded-2xl p-4 flex flex-col justify-between gap-2 cursor-pointer group"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono text-[11px] font-bold text-datum-cyan">${esc(p.code.replace("PROBLEM SET ", "PS-"))}</span>
+                      <span class="font-ui text-[11px] font-semibold text-datum-amber group-hover:translate-x-0.5 transition-transform">Details →</span>
+                    </div>
+                    <h3 class="font-display font-bold text-base sm:text-lg text-white leading-snug">${esc(p.title)}</h3>
+                    <p class="text-xs text-muted line-clamp-2 leading-relaxed">${esc(p.subtitle)}</p>
+                  </article>
+                `
+                )
+                .join("")}
+            </div>
+          </section>
+
+          <!-- 5. OFFICIAL CHALLENGE EVALUATORS -->
           ${renderHomeEvaluatorsSection()}
 
-          <!-- 5. MINDS BEHIND GENAI MASTERMIND CHALLENGE (FACULTY SPOTLIGHT) -->
+          <!-- 6. MINDS BEHIND GENAI MASTERMIND -->
           ${renderHomeMindsSection()}
 
-          <!-- 6. EVENT HEADS DIRECT CONTACT SECTION -->
-          <section class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5 reveal-on-scroll">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <!-- 7. ORGANIZING COMMITTEE & EVENT HEADS -->
+          <section id="event-heads-section" class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5 reveal-on-scroll">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-4">
               <div>
-                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Direct Organizing Committee Access</span>
-                <h2 class="text-2xl font-display font-bold text-white mt-0.5">DATUM Society Event Heads</h2>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Student Organizing Committee • CUI Sahiwal</span>
+                <h2 class="text-xl sm:text-2xl font-display font-bold text-white mt-0.5">DATUM Society Event Heads</h2>
               </div>
-              <span class="text-xs font-ui font-medium text-datum-cyan">COMSATS University Islamabad, Sahiwal Campus</span>
+              <span class="text-xs text-muted">Direct WhatsApp &amp; Phone Support</span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${heads
                 .map(
                   (h) => `
-                  <div data-tilt-3d data-tilt-max="4" class="card-elevated rounded-3xl p-5 flex flex-col sm:flex-row items-center gap-4">
-                    ${renderEventHeadPicture(h, "w-20 h-20")}
-                    <div class="flex-1 text-center sm:text-left min-w-0">
-                      <h3 class="font-display font-bold text-lg text-white">${esc(h.name)}</h3>
-                      <p class="text-xs text-muted">${esc(h.role)}</p>
-                      <p class="font-mono text-sm text-datum-cyan mt-1">${esc(h.phoneDisplay)}</p>
+                  <div class="card-elevated rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4 text-center sm:text-left">
+                      ${renderEventHeadPicture(h, "w-16 h-16")}
+                      <div>
+                        <h3 class="font-display font-bold text-base sm:text-lg text-white">${esc(h.name)}</h3>
+                        <p class="text-xs text-muted">${esc(h.role)}</p>
+                        <p class="font-mono text-xs text-datum-cyan mt-1">${esc(h.phoneDisplay)}</p>
+                      </div>
                     </div>
-                    <div class="flex sm:flex-col gap-2 w-full sm:w-auto">
-                      <a href="https://wa.me/${esc(h.whatsapp)}" target="_blank" rel="noopener noreferrer" class="btn-lavender px-4 rounded-2xl text-xs flex items-center justify-center flex-1">
+                    <div class="flex items-center gap-2 shrink-0">
+                      <a href="https://wa.me/${esc(h.whatsapp)}" target="_blank" rel="noopener noreferrer" class="btn-lavender px-4 rounded-xl text-xs flex items-center justify-center">
                         WhatsApp
                       </a>
-                      <a href="tel:${esc(h.tel)}" class="btn-outline-lavender px-4 rounded-2xl text-xs flex items-center justify-center flex-1">
+                      <a href="tel:${esc(h.tel)}" class="btn-outline-lavender px-3.5 rounded-xl text-xs flex items-center justify-center">
                         Call
                       </a>
                     </div>
@@ -3652,45 +3712,173 @@
                 .join("")}
             </div>
           </section>
-
-          <!-- 7. APPLICATION COPYRIGHTS & VIDEO DEMO EVALUATION PROTOCOL -->
-          <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 reveal-on-scroll">
-            <div data-tilt-3d data-tilt-max="3.5" class="card-dark rounded-[28px] p-6 sm:p-7 space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Intellectual Property &amp; Copyrights</span>
-                <span class="px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 font-ui font-semibold text-xs text-amber-200">IP Policy</span>
-              </div>
-              <h2 class="text-xl font-display font-bold text-white">Application Copyrights &amp; Showcase Rights</h2>
-              <p class="text-xs sm:text-sm text-muted leading-relaxed">
-                ${esc(normalizeSoloParticipantCopy(cfg.copyrightSummary || DEFAULT_CONFIG.copyrightSummary))}
-              </p>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <button onclick="navigate('rules')" class="btn-outline-lavender px-4 rounded-2xl text-xs">
-                  Read Full IP &amp; Copyright Policy →
-                </button>
-              </div>
-            </div>
-
-            <div data-tilt-3d data-tilt-max="3.5" class="card-dark rounded-[28px] p-6 sm:p-7 space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Evaluation &amp; Mastermind Title</span>
-                <span class="px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 font-ui font-semibold text-xs text-amber-200">
-                  ${mastermindDeclared && crownedEntry ? `Crowned: ${esc(crownedStudentName)}` : "Coming Soon"}
-                </span>
-              </div>
-              <h2 class="text-xl font-display font-bold text-white">Video Demo Assessment &amp; Single Mastermind</h2>
-              <p class="text-xs sm:text-sm text-muted leading-relaxed">
-                ${esc(normalizeSoloParticipantCopy(cfg.videoEvaluationPolicyNote || DEFAULT_CONFIG.videoEvaluationPolicyNote))}
-              </p>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <button onclick="navigate('mastermind')" class="btn-outline-lavender px-4 rounded-2xl text-xs">
-                  ${mastermindDeclared && crownedEntry ? `View Mastermind: ${esc(crownedStudentName)} →` : "Open GenAI Mastermind Page →"}
-                </button>
-              </div>
-            </div>
-          </section>
         </div>
       `;
+    }
+
+    function parseCountdownTargetMs(raw) {
+      if (!raw) return NaN;
+      const str = String(raw).trim();
+      const match = str.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+      if (match) {
+        return new Date(
+          Number(match[1]),
+          Number(match[2]) - 1,
+          Number(match[3]),
+          Number(match[4]),
+          Number(match[5]),
+          Number(match[6] || 0)
+        ).getTime();
+      }
+      return Date.parse(str);
+    }
+
+    function computeCountdownBreakdown(targetIso) {
+      const targetMs = parseCountdownTargetMs(targetIso);
+      if (!Number.isFinite(targetMs)) {
+        return { valid: false, expired: true, days: "00", hours: "00", minutes: "00", seconds: "00" };
+      }
+      const diff = targetMs - Date.now();
+      if (diff <= 0) {
+        return { valid: true, expired: true, days: "00", hours: "00", minutes: "00", seconds: "00" };
+      }
+      const totalSec = Math.floor(diff / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const minutes = Math.floor((totalSec % 3600) / 60);
+      const seconds = totalSec % 60;
+      return {
+        valid: true,
+        expired: false,
+        days: String(days).padStart(2, "0"),
+        hours: String(hours).padStart(2, "0"),
+        minutes: String(minutes).padStart(2, "0"),
+        seconds: String(seconds).padStart(2, "0")
+      };
+    }
+
+    function renderSingleCountdownCard(title, badgeText, accentClass, targetIso, readableDeadline) {
+      const b = computeCountdownBreakdown(targetIso);
+      return `
+        <div data-countdown-target="${esc(targetIso || "")}" class="card-elevated rounded-2xl p-4 sm:p-5 border border-amber-400/25 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-ui font-semibold uppercase tracking-wider ${accentClass}">${esc(badgeText)}</span>
+              <h3 class="font-display font-bold text-base sm:text-lg text-white">${esc(title)}</h3>
+            </div>
+            <span data-timer-status class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-ui font-semibold ${
+              b.expired
+                ? "bg-rose-500/20 border border-rose-400/35 text-rose-200"
+                : "bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"
+            }">
+              <span class="w-1.5 h-1.5 rounded-full ${b.expired ? "bg-rose-400" : "bg-emerald-400 animate-pulse"}"></span>
+              <span>${b.expired ? "Deadline Closed" : "Live Ticking"}</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 sm:gap-2.5 text-center">
+            <div class="rounded-xl bg-black/35 border border-white/10 py-2.5 px-1">
+              <div data-unit="days" class="font-mono font-bold text-xl sm:text-2xl text-white leading-none">${b.days}</div>
+              <div class="font-ui text-[10px] uppercase tracking-wider text-muted mt-1">Days</div>
+            </div>
+            <div class="rounded-xl bg-black/35 border border-white/10 py-2.5 px-1">
+              <div data-unit="hours" class="font-mono font-bold text-xl sm:text-2xl text-datum-cyan leading-none">${b.hours}</div>
+              <div class="font-ui text-[10px] uppercase tracking-wider text-muted mt-1">Hours</div>
+            </div>
+            <div class="rounded-xl bg-black/35 border border-white/10 py-2.5 px-1">
+              <div data-unit="minutes" class="font-mono font-bold text-xl sm:text-2xl text-datum-amber leading-none">${b.minutes}</div>
+              <div class="font-ui text-[10px] uppercase tracking-wider text-muted mt-1">Mins</div>
+            </div>
+            <div class="rounded-xl bg-black/35 border border-white/10 py-2.5 px-1">
+              <div data-unit="seconds" class="font-mono font-bold text-xl sm:text-2xl text-white leading-none">${b.seconds}</div>
+              <div class="font-ui text-[10px] uppercase tracking-wider text-muted mt-1">Secs</div>
+            </div>
+          </div>
+
+          <div class="text-[11px] font-ui text-muted flex items-center justify-between gap-2 pt-0.5">
+            <span>Target Deadline:</span>
+            <span class="font-semibold text-white/90">${esc(readableDeadline)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLiveCountdownSection() {
+      const cfg = state.config || DEFAULT_CONFIG;
+      const timer = { ...DEFAULT_CONFIG.liveTimer, ...(cfg.liveTimer || {}) };
+      const mode = String(timer.mode || "both").toLowerCase();
+      if (mode === "off") return "";
+
+      const showReg = mode === "both" || mode === "registration";
+      const showSub = mode === "both" || mode === "submission";
+      if (!showReg && !showSub) return "";
+
+      return `
+        <div class="pt-2 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-datum-amber animate-ping"></span>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">${esc(timer.label || "Live Challenge Countdown")}</span>
+            </div>
+            <span class="text-[11px] font-ui text-datum-cyan">Real-Time PKT Clock</span>
+          </div>
+
+          <div class="grid grid-cols-1 ${showReg && showSub ? "lg:grid-cols-2" : ""} gap-3.5">
+            ${
+              showReg
+                ? renderSingleCountdownCard(
+                    "Registration Deadline",
+                    "Phase 01 • Participant Entry",
+                    "text-datum-cyan",
+                    timer.registrationTargetIso,
+                    cfg.registrationDeadline
+                  )
+                : ""
+            }
+            ${
+              showSub
+                ? renderSingleCountdownCard(
+                    "Final Submission Deadline",
+                    "Phase 02 • 3-Min Video & Deliverables",
+                    "text-datum-amber",
+                    timer.submissionTargetIso,
+                    cfg.submissionDeadline
+                  )
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function updateLiveCountdowns() {
+      const containers = document.querySelectorAll("[data-countdown-target]");
+      if (!containers.length) return;
+      containers.forEach((el) => {
+        const targetIso = el.getAttribute("data-countdown-target");
+        const b = computeCountdownBreakdown(targetIso);
+        const daysEl = el.querySelector('[data-unit="days"]');
+        const hoursEl = el.querySelector('[data-unit="hours"]');
+        const minsEl = el.querySelector('[data-unit="minutes"]');
+        const secsEl = el.querySelector('[data-unit="seconds"]');
+        const statusEl = el.querySelector("[data-timer-status]");
+
+        if (daysEl) daysEl.textContent = b.days;
+        if (hoursEl) hoursEl.textContent = b.hours;
+        if (minsEl) minsEl.textContent = b.minutes;
+        if (secsEl) secsEl.textContent = b.seconds;
+
+        if (statusEl) {
+          statusEl.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-ui font-semibold ${
+            b.expired
+              ? "bg-rose-500/20 border border-rose-400/35 text-rose-200"
+              : "bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"
+          }`;
+          statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${
+            b.expired ? "bg-rose-400" : "bg-emerald-400 animate-pulse"
+          }"></span><span>${b.expired ? "Deadline Closed" : "Live Ticking"}</span>`;
+        }
+      });
     }
 
     function normalizeExpertiseList(raw) {
@@ -4140,6 +4328,13 @@
     }
     window.selectProblemTab = selectProblemTab;
 
+    function toggleAllProblemDrawers(expand) {
+      document.querySelectorAll(".problem-spec-drawer").forEach((el) => {
+        el.open = Boolean(expand);
+      });
+    }
+    window.toggleAllProblemDrawers = toggleAllProblemDrawers;
+
     function renderProblemsPage() {
       const activeProb =
         state.problems.find((p) => p.id === state.selectedProblemId) || state.problems[0];
@@ -4166,12 +4361,12 @@
       );
 
       return `
-        <div class="space-y-6">
+        <div class="space-y-5">
           <div class="flex flex-wrap gap-2">
             ${state.problems
               .map(
                 (p) => `
-                <button onclick="selectProblemTab('${esc(p.id)}')" class="px-4 py-2.5 rounded-2xl text-xs font-ui font-semibold transition ${
+                <button onclick="selectProblemTab('${esc(p.id)}')" class="px-3.5 py-2 rounded-2xl text-xs font-ui font-semibold transition ${
                   p.id === activeProb.id ? "btn-lavender" : "btn-outline-lavender"
                 }">
                   <span class="font-mono">${esc(p.code.replace("PROBLEM SET ", "PS-"))}</span>: ${esc(p.title)}
@@ -4181,114 +4376,154 @@
               .join("")}
           </div>
 
-          <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-6">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-6">
-              <div class="space-y-1.5">
+          <div class="card-dark rounded-[28px] p-5 sm:p-7 space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <div class="space-y-1">
                 <span class="text-xs font-mono uppercase tracking-wider text-datum-cyan">${esc(activeProb.code)}</span>
-                <h1 class="text-2xl sm:text-4xl font-display font-bold text-white">${esc(activeProb.title)}</h1>
-                <p class="text-sm sm:text-base text-datum-amber font-medium">${esc(activeProb.subtitle)}</p>
-                ${activeProb.domain ? `<p class="text-xs font-ui text-muted pt-1">${esc(activeProb.domain)}</p>` : ""}
+                <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">${esc(activeProb.title)}</h1>
+                <p class="text-xs sm:text-sm text-datum-amber font-medium">${esc(activeProb.subtitle)}</p>
+                ${activeProb.domain ? `<p class="text-[11px] font-ui text-muted pt-0.5">${esc(activeProb.domain)}</p>` : ""}
               </div>
-              <button onclick="startIndividualEnrollmentForProblem('${esc(activeProb.id)}')" class="btn-lavender px-6 rounded-2xl text-xs sm:text-sm shrink-0">
-                Select Problem &amp; Enroll as Participant
-              </button>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="toggleAllProblemDrawers(true)" class="btn-outline-lavender px-3.5 rounded-2xl text-xs">
+                  Expand All
+                </button>
+                <button type="button" onclick="toggleAllProblemDrawers(false)" class="btn-outline-lavender px-3.5 rounded-2xl text-xs">
+                  Minimize All
+                </button>
+                <button onclick="startIndividualEnrollmentForProblem('${esc(activeProb.id)}')" class="btn-lavender px-5 rounded-2xl text-xs sm:text-sm">
+                  Select &amp; Enroll
+                </button>
+              </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div class="card-elevated rounded-2xl p-5 space-y-2">
-                <h2 class="font-display font-bold text-lg text-white">1. The Problem</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1.5">
+                <h2 class="font-display font-bold text-base text-white">1. The Problem</h2>
                 <p class="text-xs sm:text-sm text-muted leading-relaxed">${esc(activeProb.problem)}</p>
               </div>
-              <div class="card-elevated rounded-2xl p-5 space-y-2">
-                <h2 class="font-display font-bold text-lg text-white">2. The Challenge</h2>
+              <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1.5">
+                <h2 class="font-display font-bold text-base text-white">2. The Challenge</h2>
                 <p class="text-xs sm:text-sm text-muted leading-relaxed">${esc(activeProb.challenge)}</p>
               </div>
             </div>
 
-            ${
-              normalizedCaps.length
-                ? `<div class="space-y-3">
-                    <h2 class="font-display font-bold text-lg text-white">3. Expected Application Capabilities</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      ${normalizedCaps
-                        .map(
-                          (cap) => `
-                          <div class="card-elevated rounded-2xl p-5 space-y-2">
-                            <h3 class="font-display font-bold text-sm sm:text-base text-datum-cyan">${esc(cap.heading)}</h3>
-                            <ul class="list-disc list-inside space-y-1.5 text-xs text-muted leading-relaxed">
-                              ${cap.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}
-                            </ul>
-                          </div>
-                        `
-                        )
-                        .join("")}
-                    </div>
-                  </div>`
-                : ""
-            }
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-3">
               ${
-                Array.isArray(activeProb.ideas) && activeProb.ideas.length
-                  ? `<div class="card-elevated rounded-2xl p-5 space-y-2.5">
-                      <h2 class="font-display font-bold text-base text-white">4. Potential Application Ideas</h2>
-                      <ul class="list-disc list-inside space-y-1.5 text-xs text-muted">
-                        ${activeProb.ideas.map((idea) => `<li>${esc(idea)}</li>`).join("")}
-                      </ul>
-                    </div>`
+                normalizedCaps.length
+                  ? `<details class="problem-spec-drawer card-elevated rounded-2xl p-4 sm:p-5 group">
+                      <summary class="flex items-center justify-between gap-2 cursor-pointer list-none font-display font-bold text-sm sm:text-base text-white">
+                        <span>3. Expected Application Capabilities (${normalizedCaps.length} Modules)</span>
+                        <span class="text-xs font-ui font-semibold text-datum-cyan group-open:hidden">Expand +</span>
+                        <span class="text-xs font-ui font-semibold text-datum-amber hidden group-open:inline">Minimize −</span>
+                      </summary>
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-4 mt-3 border-t border-white/10">
+                        ${normalizedCaps
+                          .map(
+                            (cap) => `
+                            <div class="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
+                              <h3 class="font-display font-bold text-xs sm:text-sm text-datum-cyan">${esc(cap.heading)}</h3>
+                              <ul class="list-disc list-inside space-y-1 text-xs text-muted leading-relaxed">
+                                ${cap.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}
+                              </ul>
+                            </div>
+                          `
+                          )
+                          .join("")}
+                      </div>
+                    </details>`
                   : ""
               }
+
+              ${
+                Array.isArray(activeProb.ideas) && activeProb.ideas.length
+                  ? `<details class="problem-spec-drawer card-elevated rounded-2xl p-4 sm:p-5 group">
+                      <summary class="flex items-center justify-between gap-2 cursor-pointer list-none font-display font-bold text-sm sm:text-base text-white">
+                        <span>4. Potential Application Ideas (${activeProb.ideas.length})</span>
+                        <span class="text-xs font-ui font-semibold text-datum-cyan group-open:hidden">Expand +</span>
+                        <span class="text-xs font-ui font-semibold text-datum-amber hidden group-open:inline">Minimize −</span>
+                      </summary>
+                      <ul class="list-disc list-inside space-y-1.5 text-xs text-muted pt-3 mt-3 border-t border-white/10">
+                        ${activeProb.ideas.map((idea) => `<li>${esc(idea)}</li>`).join("")}
+                      </ul>
+                    </details>`
+                  : ""
+              }
+
               ${
                 Array.isArray(activeProb.impact) && activeProb.impact.length
-                  ? `<div class="card-elevated rounded-2xl p-5 space-y-2.5">
-                      <h2 class="font-display font-bold text-base text-white">5. Expected Impact</h2>
-                      <ul class="list-disc list-inside space-y-1.5 text-xs text-muted">
+                  ? `<details class="problem-spec-drawer card-elevated rounded-2xl p-4 sm:p-5 group">
+                      <summary class="flex items-center justify-between gap-2 cursor-pointer list-none font-display font-bold text-sm sm:text-base text-white">
+                        <span>5. Expected Impact (${activeProb.impact.length})</span>
+                        <span class="text-xs font-ui font-semibold text-datum-cyan group-open:hidden">Expand +</span>
+                        <span class="text-xs font-ui font-semibold text-datum-amber hidden group-open:inline">Minimize −</span>
+                      </summary>
+                      <ul class="list-disc list-inside space-y-1.5 text-xs text-muted pt-3 mt-3 border-t border-white/10">
                         ${activeProb.impact.map((imp) => `<li>${esc(imp)}</li>`).join("")}
                       </ul>
-                    </div>`
+                    </details>`
+                  : ""
+              }
+
+              ${
+                activeProb.scenario
+                  ? `<details class="problem-spec-drawer datum-banner-surface rounded-2xl p-4 sm:p-5 group">
+                      <summary class="flex items-center justify-between gap-2 cursor-pointer list-none font-ui text-xs font-bold uppercase tracking-wider text-datum-amber">
+                        <span>6. Demonstration Scenario</span>
+                        <span class="text-xs font-ui font-semibold text-datum-cyan group-open:hidden">Expand +</span>
+                        <span class="text-xs font-ui font-semibold text-datum-amber hidden group-open:inline">Minimize −</span>
+                      </summary>
+                      <p class="text-xs sm:text-sm text-white leading-relaxed pt-3 mt-3 border-t border-white/15">${esc(activeProb.scenario)}</p>
+                    </details>`
                   : ""
               }
             </div>
-
-            ${
-              activeProb.scenario
-                ? `<div class="datum-banner-surface rounded-2xl p-5 sm:p-6 space-y-2">
-                    <div class="font-ui text-xs font-bold uppercase tracking-wider text-datum-amber">Demonstration Scenario</div>
-                    <p class="text-xs sm:text-sm text-white leading-relaxed">${esc(activeProb.scenario)}</p>
-                  </div>`
-                : ""
-            }
           </div>
         </div>
       `;
     }
 
     function renderRequirementsPage() {
-      const reqPage = (state.config && state.config.requirementsPage) || DEFAULT_CONFIG.requirementsPage;
-      const reqItems = Array.isArray(reqPage.items) ? reqPage.items : TECHNICAL_REQUIREMENTS;
+      const cfg = state.config || DEFAULT_CONFIG;
+      const reqPage = cfg.requirementsPage || DEFAULT_CONFIG.requirementsPage;
+      const items =
+        Array.isArray(reqPage.items) && reqPage.items.length
+          ? reqPage.items
+          : TECHNICAL_REQUIREMENTS;
 
       return `
         <div class="space-y-6">
-          <div class="card-dark rounded-[28px] p-6 sm:p-8">
-            <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">${esc(reqPage.eyebrow || DEFAULT_CONFIG.requirementsPage.eyebrow)}</span>
-            <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-1">${esc(reqPage.title || DEFAULT_CONFIG.requirementsPage.title)}</h1>
-            <p class="text-xs sm:text-sm text-muted mt-2">${esc(reqPage.subtitle || DEFAULT_CONFIG.requirementsPage.subtitle)}</p>
+          <div class="card-dark rounded-[28px] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1.5 max-w-3xl">
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">${esc(reqPage.eyebrow || "Mandatory Engineering Standards")}</span>
+              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">${esc(reqPage.title || "Minimum Functional & Technical Requirements")}</h1>
+              <p class="text-xs sm:text-sm text-muted leading-relaxed">${esc(reqPage.subtitle || "")}</p>
+            </div>
+            <div class="shrink-0">
+              <button onclick="openStudentAuthModal('register')" class="btn-lavender px-5 rounded-2xl text-xs sm:text-sm">
+                Start Building →
+              </button>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            ${reqItems
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${items
               .map(
-                (req, idx) => `
-              <div class="card-dark rounded-[28px] p-6 space-y-3">
-                <div class="flex items-center gap-3">
-                  <span class="px-2.5 py-1 rounded-xl bg-white/10 font-mono text-xs font-bold text-datum-amber">${esc(req.num || String(idx + 1).padStart(2, "0"))}</span>
-                  <h2 class="font-display font-bold text-lg text-white">${esc(req.title)}</h2>
-                </div>
-                <ul class="list-disc list-inside space-y-1.5 text-xs sm:text-sm text-muted leading-relaxed">
-                  ${(req.points || []).map((pt) => `<li>${esc(pt)}</li>`).join("")}
-                </ul>
-              </div>
-            `
+                (item, idx) => `
+                <article class="card-dark rounded-3xl p-5 sm:p-6 space-y-3">
+                  <div class="flex items-center gap-3">
+                    <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 font-mono text-xs font-bold text-datum-amber">
+                      ${esc(item.num || String(idx + 1).padStart(2, "0"))}
+                    </span>
+                    <h2 class="font-display font-bold text-base sm:text-lg text-white">${esc(item.title)}</h2>
+                  </div>
+                  <ul class="list-disc list-inside space-y-1.5 text-xs sm:text-sm text-muted leading-relaxed">
+                    ${(Array.isArray(item.points) ? item.points : [])
+                      .map((pt) => `<li>${esc(pt)}</li>`)
+                      .join("")}
+                  </ul>
+                </article>
+              `
               )
               .join("")}
           </div>
@@ -4297,47 +4532,44 @@
     }
 
     function renderRulesPage() {
-      const rPage = (state.config && state.config.rulesPage) || DEFAULT_CONFIG.rulesPage;
-      const configuredRules =
-        state.config && Array.isArray(state.config.rules) && state.config.rules.length
-          ? state.config.rules
-          : DEFAULT_RULES;
+      const cfg = state.config || DEFAULT_CONFIG;
+      const rulesPage = cfg.rulesPage || DEFAULT_CONFIG.rulesPage;
+      const rulesList =
+        Array.isArray(cfg.rules) && cfg.rules.length ? cfg.rules : DEFAULT_RULES;
 
       return `
         <div class="space-y-6">
           <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-4">
             <div>
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">${esc(rPage.eyebrow || DEFAULT_CONFIG.rulesPage.eyebrow)}</span>
-              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-1">${esc(rPage.title || DEFAULT_CONFIG.rulesPage.title)}</h1>
-              <p class="text-xs sm:text-sm text-muted mt-2">${esc(rPage.subtitle || DEFAULT_CONFIG.rulesPage.subtitle)}</p>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">${esc(rulesPage.eyebrow || "Governance, Copyrights & Academic Integrity")}</span>
+              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-0.5">${esc(rulesPage.title || "Official Rules, Copyrights & Evaluation Policy")}</h1>
+              <p class="text-xs sm:text-sm text-muted mt-1">${esc(rulesPage.subtitle || "")}</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <div class="rounded-2xl bg-sky-500/12 border border-sky-400/30 p-4 space-y-1.5">
-                <div class="font-ui text-xs font-bold uppercase tracking-wider text-sky-300">${esc(rPage.ipCardTitle || DEFAULT_CONFIG.rulesPage.ipCardTitle)}</div>
-                <p class="text-xs text-white/90 leading-relaxed">
-                  ${esc(rPage.ipCardBody || DEFAULT_CONFIG.rulesPage.ipCardBody)}
-                </p>
+              <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1.5 border-l-4 border-l-datum-cyan">
+                <h2 class="font-display font-bold text-sm sm:text-base text-white">${esc(rulesPage.ipCardTitle || "Copyright & IP Ownership Clarity")}</h2>
+                <p class="text-xs text-muted leading-relaxed">${esc(rulesPage.ipCardBody || cfg.copyrightSummary)}</p>
               </div>
-              <div class="rounded-2xl bg-amber-500/12 border border-amber-400/30 p-4 space-y-1.5">
-                <div class="font-ui text-xs font-bold uppercase tracking-wider text-amber-300">${esc(rPage.photoCardTitle || DEFAULT_CONFIG.rulesPage.photoCardTitle)}</div>
-                <p class="text-xs text-white/90 leading-relaxed">
-                  ${esc(rPage.photoCardBody || DEFAULT_CONFIG.rulesPage.photoCardBody)}
-                </p>
+              <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1.5 border-l-4 border-l-datum-amber">
+                <h2 class="font-display font-bold text-sm sm:text-base text-white">${esc(rulesPage.photoCardTitle || "Video-Only Evaluation & Single Mastermind Rule")}</h2>
+                <p class="text-xs text-muted leading-relaxed">${esc(rulesPage.photoCardBody || cfg.videoEvaluationPolicyNote)}</p>
               </div>
             </div>
           </div>
 
-          <div class="space-y-4">
-            ${configuredRules
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${rulesList
               .map(
-                (r) => `
-                <div class="card-dark rounded-[28px] p-6 space-y-3">
-                  <h2 class="font-display font-bold text-lg text-datum-amber">${esc(r.section)}</h2>
-                  <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-muted leading-relaxed">
-                    ${(r.items || []).map((item) => `<li>${esc(item)}</li>`).join("")}
-                  </ol>
-                </div>
+                (rule) => `
+                <section class="card-dark rounded-3xl p-5 sm:p-6 space-y-3">
+                  <h3 class="font-display font-bold text-base sm:text-lg text-datum-cyan">${esc(rule.section)}</h3>
+                  <ul class="list-disc list-inside space-y-1.5 text-xs text-muted leading-relaxed">
+                    ${(Array.isArray(rule.items) ? rule.items : [])
+                      .map((item) => `<li>${esc(item)}</li>`)
+                      .join("")}
+                  </ul>
+                </section>
               `
               )
               .join("")}
@@ -4347,104 +4579,117 @@
     }
 
     function renderJourneyPage() {
-      const jPage = (state.config && state.config.journeyPage) || DEFAULT_CONFIG.journeyPage;
-      const criteria = (state.config && state.config.judgingCriteria) || DEFAULT_CONFIG.judgingCriteria;
-      const rankedEntries = [...state.teams]
-        .map((t) => {
-          const scoreInfo = computeEntryScoreInfo(t);
-          const isPublished = Boolean(scoreInfo.allJudgesCompleted && scoreInfo.isAdminVerified && scoreInfo.avgScore !== null);
-          return { ...t, scoreInfo, isPublished };
-        })
+      const cfg = state.config || DEFAULT_CONFIG;
+      const journeyPage = cfg.journeyPage || DEFAULT_CONFIG.journeyPage;
+      const criteria =
+        Array.isArray(cfg.judgingCriteria) && cfg.judgingCriteria.length
+          ? cfg.judgingCriteria
+          : DEFAULT_CONFIG.judgingCriteria;
+
+      const entriesWithScores = state.teams
+        .map((t) => ({
+          entry: t,
+          scoreInfo: computeEntryScoreInfo(t),
+          problem: state.problems.find((p) => p.id === t.problemId)
+        }))
         .sort((a, b) => {
-          const scoreA = a.isPublished ? a.scoreInfo.avgScore : -1;
-          const scoreB = b.isPublished ? b.scoreInfo.avgScore : -1;
-          if (scoreB !== scoreA) return scoreB - scoreA;
-          return (b.status === "SUBMITTED" ? 1 : 0) - (a.status === "SUBMITTED" ? 1 : 0);
+          const sa = a.scoreInfo.isAdminVerified && a.scoreInfo.avgScore !== null ? a.scoreInfo.avgScore : -1;
+          const sb = b.scoreInfo.isAdminVerified && b.scoreInfo.avgScore !== null ? b.scoreInfo.avgScore : -1;
+          if (sb !== sa) return sb - sa;
+          return String(b.entry.submittedAt || b.entry.createdAt || "").localeCompare(
+            String(a.entry.submittedAt || a.entry.createdAt || "")
+          );
         });
 
-      const mm = state.config?.mastermind || {};
-
       return `
-        <div class="space-y-8">
+        <div class="space-y-6">
           <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5">
-            <div>
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">${esc(jPage.eyebrow || DEFAULT_CONFIG.journeyPage.eyebrow)}</span>
-              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-1">${esc(jPage.title || DEFAULT_CONFIG.journeyPage.title)}</h1>
-              <p class="text-xs sm:text-sm text-muted mt-1">${esc(jPage.subtitle || DEFAULT_CONFIG.journeyPage.subtitle)}</p>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">${esc(journeyPage.eyebrow || "Evaluation Rubric")}</span>
+                <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-0.5">${esc(journeyPage.title || "Competition Journey & Judging Criteria")}</h1>
+                <p class="text-xs sm:text-sm text-muted mt-1">${esc(journeyPage.subtitle || "")}</p>
+              </div>
+              <button onclick="navigate('mastermind')" class="btn-lavender px-5 rounded-2xl text-xs shrink-0">
+                GenAI Mastermind Hall of Fame ★
+              </button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-              ${criteria
-                .map(
-                  (c) => `
-                  <div class="card-elevated rounded-2xl p-4 flex flex-col justify-between">
-                    <div class="font-mono text-2xl font-bold text-datum-amber">${esc(c.weight)}%</div>
-                    <div class="text-xs font-medium text-white mt-2 leading-snug">${esc(c.name)}</div>
-                  </div>
-                `
-                )
-                .join("")}
+
+            <!-- 100-Point Evaluation Rubric -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-lg text-white">Official 100-Point Weighted Evaluation Rubric</h2>
+                <span class="font-mono text-xs font-bold text-datum-amber">Total: 100 Marks</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                ${criteria
+                  .map(
+                    (c, idx) => `
+                    <div class="card-elevated rounded-2xl p-4 flex flex-col justify-between gap-2">
+                      <span class="font-mono text-[11px] font-bold text-datum-cyan">Criterion 0${idx + 1}</span>
+                      <div class="font-display font-bold text-xs sm:text-sm text-white leading-snug">${esc(c.name)}</div>
+                      <div class="pt-1 border-t border-white/10 font-mono text-sm font-bold text-datum-amber">${esc(c.weight)} Marks</div>
+                    </div>
+                  `
+                  )
+                  .join("")}
+              </div>
             </div>
           </div>
 
-          <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <!-- Live Participant Standings -->
+          <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
               <div>
-                <h2 class="text-xl font-display font-bold text-white">${esc(jPage.standingsTitle || DEFAULT_CONFIG.journeyPage.standingsTitle)}</h2>
-                <p class="text-xs text-muted mt-0.5">Scores become publicly visible only after all appointed evaluators score the submission AND Admin verifies the results.</p>
+                <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Real-Time Participant Roster</span>
+                <h2 class="font-display font-bold text-xl text-white mt-0.5">${esc(journeyPage.standingsTitle || "Live Participant Standings & Evaluation Status")}</h2>
               </div>
-              <span class="px-3 py-1 rounded-full bg-white/[0.07] font-ui font-semibold text-xs text-white">${rankedEntries.length} Participants</span>
+              <span class="px-3 py-1 rounded-full bg-white/[0.07] border border-white/15 font-ui text-xs font-semibold text-white">
+                ${entriesWithScores.length} Enrolled Participant${entriesWithScores.length === 1 ? "" : "s"}
+              </span>
             </div>
 
             ${
-              rankedEntries.length
+              entriesWithScores.length
                 ? `<div class="space-y-3">
-                    ${rankedEntries
-                      .map((t, idx) => {
-                        const prob = state.problems.find((p) => p.id === t.problemId);
-                        const isChampion = mm.declared && mm.teamId === t.id;
-                        const displayName = getEntryDisplayName(t);
+                    ${entriesWithScores
+                      .map(({ entry, scoreInfo, problem }, idx) => {
+                        const isCrowned =
+                          Boolean(cfg.mastermind?.declared) && cfg.mastermind?.teamId === entry.id;
                         return `
                           <div class="card-elevated rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                            isChampion ? "border-amber-400/60" : ""
+                            isCrowned ? "border-datum-amber bg-amber-500/10" : ""
                           }">
-                            <div class="flex items-start gap-3">
-                              <span class="w-9 h-9 rounded-2xl bg-white/10 flex items-center justify-center font-mono text-xs font-bold ${
-                                isChampion ? "text-datum-amber" : "text-white"
-                              } shrink-0">
-                                ${isChampion ? "★" : `#${idx + 1}`}
-                              </span>
-                              <div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                  <span class="font-display font-bold text-base text-white">${esc(displayName)}</span>
-                                  <span class="font-mono text-xs text-datum-cyan">${esc(t.headRegNo)}</span>
-                                  ${statusBadgeHtml(t.status)}
-                                  ${
-                                    isChampion
-                                      ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-ui text-[10px] font-bold">GENAI MASTERMIND</span>`
-                                      : ""
-                                  }
-                                </div>
-                                <div class="text-xs text-muted mt-0.5">
-                                  ${esc(prob ? `${prob.code} • ${prob.title}` : t.problemId)}
-                                </div>
+                            <div class="space-y-1">
+                              <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-xs font-bold text-muted">#${idx + 1}</span>
+                                <span class="font-display font-bold text-base text-white">${esc(getEntryDisplayName(entry))}</span>
+                                <span class="font-mono text-xs text-datum-cyan">${esc(entry.headRegNo)}</span>
+                                ${statusBadgeHtml(entry.status)}
+                                ${
+                                  isCrowned
+                                    ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 font-ui text-[11px] font-bold text-amber-200">★ GenAI Mastermind</span>`
+                                    : ""
+                                }
+                              </div>
+                              <div class="text-xs text-muted">
+                                ${esc(problem ? `${problem.code} • ${problem.title}` : entry.problemId)}
                               </div>
                             </div>
 
-                            <div class="flex items-center gap-3 self-end sm:self-center">
+                            <div class="flex items-center gap-2 shrink-0">
                               ${
-                                t.isPublished
-                                  ? `<div class="px-3.5 py-1.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-xs font-ui font-bold text-emerald-200">
-                                      Verified Score: <span class="font-mono">${t.scoreInfo.avgScore} / 100</span>
-                                    </div>`
-                                  : `<div class="px-3 py-1.5 rounded-2xl bg-white/[0.05] border border-white/10 text-xs font-ui font-medium text-muted">
+                                scoreInfo.isAdminVerified && scoreInfo.avgScore !== null
+                                  ? `<span class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 font-mono text-xs font-bold text-emerald-200">
+                                      Verified Score: ${scoreInfo.avgScore} / 100
+                                    </span>`
+                                  : `<span class="px-3 py-1 rounded-xl bg-white/[0.06] border border-white/12 font-ui text-xs text-muted">
                                       ${
-                                        t.scoreInfo.allJudgesCompleted && !t.scoreInfo.isAdminVerified
-                                          ? "Awaiting Admin Verification"
-                                          : t.scoreInfo.judgeCount > 0
-                                          ? `Evaluation In Progress (${t.scoreInfo.judgeCount}/${t.scoreInfo.totalJudgesCount} Judges)`
-                                          : "Awaiting Evaluation"
+                                        entry.status === "SUBMITTED"
+                                          ? `Under Evaluation (${scoreInfo.judgeCount}/${scoreInfo.totalJudgesCount} Judges)`
+                                          : "In Development"
                                       }
-                                    </div>`
+                                    </span>`
                               }
                             </div>
                           </div>
@@ -4452,7 +4697,9 @@
                       })
                       .join("")}
                   </div>`
-                : `<div class="card-elevated rounded-2xl p-6 text-center text-xs sm:text-sm text-muted">No participants enrolled yet. Be the first CUI Sahiwal student to register!</div>`
+                : `<div class="card-elevated rounded-2xl p-6 text-center text-xs sm:text-sm text-muted">
+                    No participants enrolled yet. Register via the Student Portal to appear on the live standings board.
+                  </div>`
             }
           </div>
         </div>
@@ -4460,93 +4707,101 @@
     }
 
     // =========================================================================
-    // 11. STUDENT AUTHENTICATION & INDIVIDUAL WORKSPACE (NO TEAM COLLABORATION)
+    // 11. STUDENT PORTAL (REGISTRATION, LOGIN & INDIVIDUAL WORKSPACE)
     // =========================================================================
-    function openStudentAuthModal(mode = "register") {
-      state.pendingIdCardBase64 = "";
+    function openStudentAuthModal(mode = "register", preselectedProblemId = "") {
+      if (preselectedProblemId) {
+        state.selectedProblemId = preselectedProblemId;
+      }
+      const existing = getCurrentStudent();
+      if (existing) {
+        navigate("workspace");
+        return;
+      }
+
+      const isLogin = mode === "login";
       openModal(`
         <div class="space-y-5">
           <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <div>
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">CUI Sahiwal Student Portal</span>
-              <h3 class="text-xl font-display font-bold text-white mt-0.5">${
-                mode === "login" ? "Participant Login" : "Participant Registration"
-              }</h3>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">COMSATS University Islamabad, Sahiwal Campus</span>
+              <h3 class="text-xl font-display font-bold text-white mt-0.5">Student Participant Portal</h3>
             </div>
             <button onclick="closeModal()" class="text-muted hover:text-white p-1.5">✕</button>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/[0.04] border border-white/10">
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/30 border border-white/10">
             <button type="button" onclick="openStudentAuthModal('register')" class="py-2 rounded-xl text-xs font-ui font-semibold transition ${
-              mode === "register" ? "btn-lavender" : "text-muted hover:text-white"
+              !isLogin ? "btn-lavender" : "text-muted hover:text-white"
             }">
               New Registration
             </button>
             <button type="button" onclick="openStudentAuthModal('login')" class="py-2 rounded-xl text-xs font-ui font-semibold transition ${
-              mode === "login" ? "btn-lavender" : "text-muted hover:text-white"
+              isLogin ? "btn-lavender" : "text-muted hover:text-white"
             }">
-              Login with Reg No
+              Participant Sign In
             </button>
           </div>
 
           ${
-            mode === "register"
-              ? `<form onsubmit="handleStudentRegister(event)" class="space-y-3.5">
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs font-ui font-medium text-muted mb-1">Full Name *</label>
-                      <input type="text" id="reg-fullname" required placeholder="e.g., Muhammad Ali" class="input-dark" />
-                    </div>
-                    <div>
-                      <label class="block text-xs font-ui font-medium text-muted mb-1">Registration Number *</label>
-                      <input type="text" id="reg-regno" required placeholder="e.g., FA22-BCS-045" class="input-dark uppercase font-mono" />
-                    </div>
-                  </div>
-
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs font-ui font-medium text-muted mb-1">Department *</label>
-                      <select id="reg-dept" class="input-dark">
-                        <option value="Computer Science (BCS)">Computer Science (BCS)</option>
-                        <option value="Software Engineering (BSE)">Software Engineering (BSE)</option>
-                        <option value="Artificial Intelligence (BAI)">Artificial Intelligence (BAI)</option>
-                        <option value="Data Science (BDS)">Data Science (BDS)</option>
-                        <option value="Electrical / Computer Eng.">Electrical / Computer Eng.</option>
-                        <option value="Management / Biosciences / Other">Management / Biosciences / Other</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label class="block text-xs font-ui font-medium text-muted mb-1">WhatsApp Number *</label>
-                      <input type="tel" id="reg-whatsapp" required placeholder="e.g., 03001234567" class="input-dark font-mono" />
-                    </div>
-                  </div>
-
+            isLogin
+              ? `<form onsubmit="handleStudentLogin(event)" class="space-y-4">
                   <div>
-                    <label class="block text-xs font-ui font-medium text-muted mb-1">Create Portal Password *</label>
-                    <input type="password" id="reg-password" required minlength="4" placeholder="Minimum 4 characters" class="input-dark" />
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-ui font-medium text-muted mb-1">Upload CUI Sahiwal Student ID Card Photo *</label>
-                    <input type="file" accept="image/*" required onchange="handleIdCardFileSelect(event)" class="input-dark text-xs" />
-                    <div id="id-card-preview-box" class="mt-2 hidden"></div>
-                  </div>
-
-                  <button type="submit" id="reg-submit-btn" class="btn-lavender w-full rounded-2xl text-xs sm:text-sm">
-                    Submit Registration for Verification
-                  </button>
-                </form>`
-              : `<form onsubmit="handleStudentLogin(event)" class="space-y-4">
-                  <div>
-                    <label class="block text-xs font-ui font-medium text-muted mb-1">Registration Number *</label>
-                    <input type="text" id="login-regno" required placeholder="e.g., FA22-BCS-045" class="input-dark uppercase font-mono" />
+                    <label class="block text-xs font-ui font-medium text-muted mb-1">University Registration No. *</label>
+                    <input type="text" id="login-regno" required placeholder="e.g., FA22-BCS-014" class="input-dark font-mono uppercase" />
                   </div>
                   <div>
                     <label class="block text-xs font-ui font-medium text-muted mb-1">Portal Password *</label>
                     <input type="password" id="login-password" required placeholder="Enter your password" class="input-dark" />
                   </div>
                   <button type="submit" class="btn-lavender w-full rounded-2xl text-xs sm:text-sm">
-                    Sign In to Workspace
+                    Access My Workspace →
+                  </button>
+                </form>`
+              : `<form onsubmit="handleStudentRegister(event)" class="space-y-3.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-ui text-muted mb-1">Registration No. *</label>
+                      <input type="text" id="reg-regno" required placeholder="e.g., FA22-BCS-014" class="input-dark font-mono uppercase text-xs" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-ui text-muted mb-1">Full Name *</label>
+                      <input type="text" id="reg-fullname" required placeholder="As on CUI ID Card" class="input-dark text-xs" />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-ui text-muted mb-1">Department *</label>
+                      <select id="reg-dept" required class="input-dark text-xs">
+                        <option value="Computer Science">Computer Science</option>
+                        <option value="Software Engineering">Software Engineering</option>
+                        <option value="Artificial Intelligence">Artificial Intelligence</option>
+                        <option value="Data Science">Data Science</option>
+                        <option value="Electrical & Computer Engineering">Electrical &amp; Computer Engineering</option>
+                        <option value="Management Sciences">Management Sciences</option>
+                        <option value="Other CUI Sahiwal Dept">Other CUI Sahiwal Dept</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-ui text-muted mb-1">WhatsApp Number *</label>
+                      <input type="tel" id="reg-whatsapp" required placeholder="03XX-XXXXXXX" class="input-dark font-mono text-xs" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-ui text-muted mb-1">Create Workspace Password *</label>
+                    <input type="password" id="reg-password" required minlength="4" placeholder="Minimum 4 characters" class="input-dark text-xs" />
+                  </div>
+
+                  <div class="card-elevated rounded-2xl p-3.5 space-y-2">
+                    <label class="block text-xs font-ui font-semibold text-white">Upload CUI Sahiwal Student ID Card Photo *</label>
+                    <input type="file" id="reg-idcard-file" accept="image/*" required onchange="handleIdCardFileChange(event)" class="input-dark text-xs" />
+                    <div id="reg-idcard-preview" class="hidden pt-1"></div>
+                  </div>
+
+                  <button type="submit" id="reg-submit-btn" class="btn-lavender w-full rounded-2xl text-xs sm:text-sm">
+                    Submit Registration for Verification
                   </button>
                 </form>`
           }
@@ -4555,22 +4810,22 @@
     }
     window.openStudentAuthModal = openStudentAuthModal;
 
-    async function handleIdCardFileSelect(event) {
+    async function handleIdCardFileChange(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       try {
         const compressed = await compressImageFile(file, 720, false);
         state.pendingIdCardBase64 = compressed;
-        const box = document.getElementById("id-card-preview-box");
-        if (box) {
-          box.classList.remove("hidden");
-          box.innerHTML = `<img src="${compressed}" alt="ID Card Preview" class="max-h-36 rounded-xl border border-white/20 object-contain" />`;
+        const preview = document.getElementById("reg-idcard-preview");
+        if (preview) {
+          preview.classList.remove("hidden");
+          preview.innerHTML = `<img src="${compressed}" alt="ID Card Preview" class="max-h-36 rounded-xl mx-auto object-contain border border-white/15" />`;
         }
       } catch (err) {
         showToast(err.message || "Could not process ID card image.", "error");
       }
     }
-    window.handleIdCardFileSelect = handleIdCardFileSelect;
+    window.handleIdCardFileChange = handleIdCardFileChange;
 
     async function handleStudentRegister(e) {
       e.preventDefault();
@@ -4578,18 +4833,16 @@
         showToast("Database is still connecting. Please wait a moment.", "error");
         return;
       }
-      const fullName = document.getElementById("reg-fullname").value.trim();
+
       const regNo = document.getElementById("reg-regno").value.trim().toUpperCase();
+      const fullName = document.getElementById("reg-fullname").value.trim();
       const department = document.getElementById("reg-dept").value;
       const whatsappNumber = document.getElementById("reg-whatsapp").value.trim();
       const password = document.getElementById("reg-password").value;
 
-      if (!fullName || !regNo || !whatsappNumber || !password) {
-        showToast("Please fill in all required fields.", "error");
-        return;
-      }
+      if (!regNo || !fullName || !password) return;
       if (!state.pendingIdCardBase64) {
-        showToast("Please upload your CUI Sahiwal Student ID card image.", "error");
+        showToast("Please upload a clear photo of your CUI Sahiwal Student ID Card.", "error");
         return;
       }
 
@@ -4599,14 +4852,15 @@
       try {
         const existingSnap = await getDoc(getDocRef(COL_STUDENTS, regNo));
         if (existingSnap.exists()) {
-          showToast("This Registration Number is already registered. Please login instead.", "error");
+          showToast("This Registration No. is already registered. Please sign in instead.", "error");
           if (btn) btn.disabled = false;
           return;
         }
 
         const passwordHash = await sha256(password);
-        const now = new Date().toISOString();
-        const studentDoc = {
+        const nowIso = new Date().toISOString();
+
+        await setDoc(getDocRef(COL_STUDENTS, regNo), {
           regNo,
           fullName,
           department,
@@ -4615,34 +4869,30 @@
           idCardImage: state.pendingIdCardBase64,
           status: "PENDING",
           teamId: "",
-          createdAt: now
-        };
-
-        await setDoc(getDocRef(COL_STUDENTS, regNo), studentDoc);
+          createdAt: nowIso
+        });
 
         const notifId = "notif_" + Date.now();
         await setDoc(getDocRef(COL_NOTIFICATIONS, notifId), {
           id: notifId,
-          type: "NEW_STUDENT_REGISTRATION",
-          regNo,
-          fullName,
-          department,
-          whatsappNumber,
+          type: "NEW_STUDENT",
           message: `New student registration: ${fullName} (${regNo}) awaiting ID verification.`,
+          regNo,
           read: false,
-          createdAt: now
-        }).catch(() => {});
+          createdAt: nowIso
+        });
 
+        state.pendingIdCardBase64 = "";
         state.currentStudentRegNo = regNo;
         localStorage.setItem(STUDENT_SESSION_KEY, regNo);
+
         closeModal();
         await syncAllFromFirestore(false);
         broadcastCrossPortalPulse("STUDENT_REGISTERED", `${fullName} (${regNo}) registered.`);
         navigate("workspace");
-        showToast("Registration submitted! Awaiting Admin ID card verification.");
+        showToast("Registration submitted! Your ID card is queued for Organizing Committee verification.");
       } catch (err) {
-        console.error(err);
-        showToast("Registration error: " + err.message, "error");
+        showToast("Registration failed: " + err.message, "error");
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -4651,16 +4901,13 @@
 
     async function handleStudentLogin(e) {
       e.preventDefault();
-      if (!db) {
-        showToast("Database offline.", "error");
-        return;
-      }
+      if (!db) return;
       const regNo = document.getElementById("login-regno").value.trim().toUpperCase();
       const password = document.getElementById("login-password").value;
       try {
         const snap = await getDoc(getDocRef(COL_STUDENTS, regNo));
         if (!snap.exists()) {
-          showToast("Registration number not found. Please register first.", "error");
+          showToast("Registration No. not found. Please register first.", "error");
           return;
         }
         const data = snap.data();
@@ -4676,7 +4923,7 @@
         navigate("workspace");
         showToast(`Welcome back, ${data.fullName}!`);
       } catch (err) {
-        showToast("Login failed: " + err.message, "error");
+        showToast("Sign-in failed: " + err.message, "error");
       }
     }
     window.handleStudentLogin = handleStudentLogin;
@@ -4690,153 +4937,43 @@
     }
     window.logoutStudent = logoutStudent;
 
-    function startIndividualEnrollmentForProblem(probId) {
-      state.selectedProblemId = probId;
+    function startIndividualEnrollmentForProblem(problemId) {
+      state.selectedProblemId = problemId;
       const student = getCurrentStudent();
       if (!student) {
-        openStudentAuthModal("register");
-        showToast("Please register or sign in first to select this problem.", "info");
+        openStudentAuthModal("register", problemId);
         return;
       }
       navigate("workspace");
     }
     window.startIndividualEnrollmentForProblem = startIndividualEnrollmentForProblem;
 
-    function renderWorkspacePage() {
-      const student = getCurrentStudent();
-      if (!student) {
-        return `
-          <div class="card-dark rounded-[28px] p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto">
-            <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Participant Workspace</span>
-            <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">Sign In Required</h1>
-            <p class="text-xs sm:text-sm text-muted">Register with your COMSATS Sahiwal ID card or log in using your registration number to access your participant challenge workspace.</p>
-            <div class="flex justify-center gap-3 pt-2">
-              <button onclick="openStudentAuthModal('register')" class="btn-lavender px-5 rounded-2xl text-xs">Register Now</button>
-              <button onclick="openStudentAuthModal('login')" class="btn-outline-lavender px-5 rounded-2xl text-xs">Sign In</button>
-            </div>
-          </div>
-        `;
-      }
-
-      const entry = getStudentEntry(student);
-      const isApproved = student.status === "APPROVED";
-      const isRejected = student.status === "REJECTED";
-
-      return `
-        <div class="space-y-6">
-          ${renderRealtimeLinkBanner("Participant Workspace")}
-
-          <!-- Student Profile & Verification Status Header -->
-          <div class="card-dark rounded-[28px] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div class="space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-xs px-2.5 py-0.5 rounded-lg bg-white/10 text-datum-cyan">${esc(student.regNo)}</span>
-                ${statusBadgeHtml(student.status)}
-                <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 font-ui text-[11px] font-semibold text-amber-200">Verified Participant</span>
-              </div>
-              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white pt-1">${esc(student.fullName)}</h1>
-              <p class="text-xs text-muted">${esc(student.department)} • WhatsApp: <span class="font-mono text-white">${esc(formatWhatsAppDisplay(student.whatsappNumber))}</span></p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button onclick="viewIdCardModal('${esc(student.regNo)}')" class="btn-outline-lavender px-4 rounded-2xl text-xs">View Uploaded ID</button>
-              <button onclick="logoutStudent()" class="btn-outline-lavender px-4 rounded-2xl text-xs text-rose-200 border-rose-400/30">Sign Out</button>
-            </div>
-          </div>
-
-          ${
-            !isApproved
-              ? `<div class="rounded-3xl p-6 ${
-                  isRejected
-                    ? "bg-rose-950/40 border border-rose-400/40 text-rose-100"
-                    : "bg-amber-950/35 border border-amber-400/35 text-amber-100"
-                } space-y-2">
-                  <h2 class="font-display font-bold text-lg">
-                    ${isRejected ? "Registration Rejected by Admin" : "Awaiting Organizing Committee ID Verification"}
-                  </h2>
-                  <p class="text-xs sm:text-sm leading-relaxed">
-                    ${
-                      isRejected
-                        ? esc(student.adminNote || "Your registration was rejected. Contact DATUM Society Event Heads for assistance.")
-                        : "Your CUI Sahiwal ID card is currently in the Admin verification queue. Once approved, you can select your problem statement and submit your project deliverables here."
-                    }
-                  </p>
-                  <div class="pt-2">
-                    <button onclick="openContactModal()" class="btn-outline-lavender px-4 rounded-2xl text-xs">Contact Event Heads</button>
-                  </div>
-                </div>`
-              : !entry
-              ? renderIndividualProblemEnrollmentCard(student)
-              : renderIndividualProjectWorkspace(student, entry)
-          }
-        </div>
-      `;
-    }
-
-    function renderIndividualProblemEnrollmentCard(student) {
-      return `
-        <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5 max-w-2xl mx-auto">
-          <div>
-            <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Step 2 • Participant Challenge Enrollment</span>
-            <h2 class="text-2xl font-display font-bold text-white mt-1">Select Your Official Problem Statement</h2>
-            <p class="text-xs sm:text-sm text-muted mt-1">
-              GenAI Mastermind is a single-participant competition (1 participant = 1 project). Choose the problem set you will build and submit a 3-minute demo video for.
-            </p>
-          </div>
-
-          <form onsubmit="handleEnrollIndividualProject(event)" class="space-y-4">
-            <div>
-              <label class="block text-xs font-ui font-medium text-muted mb-1">Official Problem Statement *</label>
-              <select id="enroll-problem-id" class="input-dark">
-                ${state.problems
-                  .map(
-                    (p) =>
-                      `<option value="${esc(p.id)}" ${p.id === state.selectedProblemId ? "selected" : ""}>${esc(p.code)}: ${esc(p.title)} — ${esc(p.subtitle)}</option>`
-                  )
-                  .join("")}
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-ui font-medium text-muted mb-1">Working Project Title (Optional)</label>
-              <input type="text" id="enroll-project-title" placeholder="e.g., Sahiwal RoadGuard AI" class="input-dark" />
-            </div>
-
-            <button type="submit" class="btn-lavender w-full rounded-2xl text-xs sm:text-sm">
-              Confirm Problem &amp; Activate Participant Workspace
-            </button>
-          </form>
-        </div>
-      `;
-    }
-
-    async function handleEnrollIndividualProject(e) {
+    async function enrollParticipantInProblem(e) {
       e.preventDefault();
       const student = getCurrentStudent();
-      if (!student || student.status !== "APPROVED" || !db) return;
-
-      const problemId = document.getElementById("enroll-problem-id").value;
-      const projectTitle = document.getElementById("enroll-project-title").value.trim();
+      if (!student || !db) return;
+      if (student.status !== "APPROVED") {
+        showToast("Your student ID card must be approved by the Admin Console before enrolling.", "error");
+        return;
+      }
+      const problemId = document.getElementById("enroll-problem-select")?.value;
+      if (!problemId) return;
 
       try {
-        const entryId = "solo_" + student.regNo.replace(/[^A-Z0-9]/gi, "_") + "_" + Date.now();
-        const now = new Date().toISOString();
-        const entryDoc = {
+        const entryId = "entry_" + student.regNo.replace(/[^A-Z0-9]/gi, "_");
+        const nowIso = new Date().toISOString();
+        await setDoc(getDocRef(COL_TEAMS, entryId), {
           id: entryId,
           teamName: student.fullName,
           participantName: student.fullName,
-          projectTitle,
           problemId,
           headRegNo: student.regNo,
           memberRegNos: [student.regNo],
-          milestones: [false, false, false, false, false, false],
           status: "ACTIVE",
-          submissionLocked: false,
-          submissionCount: 0,
-          copyrightAccepted: false,
+          milestones: {},
           deliverables: {
-            githubUrl: "",
             liveUrl: "",
+            githubUrl: "",
             videoDriveUrl: "",
             drivePublicConfirmed: false,
             aiChatLink: "",
@@ -4844,360 +4981,332 @@
             architectureImage: "",
             runInstructions: ""
           },
-          judgeEvaluations: {},
-          createdAt: now
-        };
-
-        await setDoc(getDocRef(COL_TEAMS, entryId), entryDoc);
+          submissionLocked: false,
+          copyrightAccepted: false,
+          createdAt: nowIso
+        });
         await updateDoc(getDocRef(COL_STUDENTS, student.regNo), { teamId: entryId });
         await syncAllFromFirestore(false);
-        broadcastCrossPortalPulse("PARTICIPANT_ENROLLED", `${student.fullName} (${student.regNo}) enrolled in ${problemId}.`);
-        showToast("Problem selected! Your participant workspace is now active.");
+        broadcastCrossPortalPulse("PARTICIPANT_ENROLLED", `${student.fullName} enrolled in ${problemId.toUpperCase()}.`);
+        showToast("Successfully enrolled in challenge problem set!");
       } catch (err) {
         showToast("Enrollment failed: " + err.message, "error");
       }
     }
-    window.handleEnrollIndividualProject = handleEnrollIndividualProject;
+    window.enrollParticipantInProblem = enrollParticipantInProblem;
 
-    function renderIndividualProjectWorkspace(student, entry) {
-      const prob = state.problems.find((p) => p.id === entry.problemId);
-      const milestones = Array.isArray(entry.milestones)
-        ? entry.milestones
-        : [false, false, false, false, false, false];
-      const completedCount = milestones.filter(Boolean).length;
-      const progressPct = Math.round((completedCount / MILESTONE_LABELS.length) * 100);
-      const d = entry.deliverables || {};
-      const isLocked = Boolean(entry.submissionLocked && entry.status === "SUBMITTED");
-      const scoreInfo = computeEntryScoreInfo(entry);
-      const isPublished = Boolean(scoreInfo.allJudgesCompleted && scoreInfo.isAdminVerified && scoreInfo.avgScore !== null);
+    async function toggleParticipantMilestone(entryId, idx, checked) {
+      const entry = state.teams.find((t) => t.id === entryId);
+      if (!entry || !db) return;
+      try {
+        const nextMilestones = { ...(entry.milestones || {}), [idx]: Boolean(checked) };
+        await updateDoc(getDocRef(COL_TEAMS, entryId), { milestones: nextMilestones });
+        await syncAllFromFirestore(false);
+      } catch (err) {
+        showToast("Could not update milestone: " + err.message, "error");
+      }
+    }
+    window.toggleParticipantMilestone = toggleParticipantMilestone;
+
+    async function handleArchDiagramFileChange(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 960, false);
+        state.pendingArchDiagramBase64 = compressed;
+        showToast("Architecture diagram attached.");
+      } catch (err) {
+        showToast(err.message || "Could not process diagram image.", "error");
+      }
+    }
+    window.handleArchDiagramFileChange = handleArchDiagramFileChange;
+
+    async function saveParticipantDeliverables(e, entryId, lockSubmission) {
+      e.preventDefault();
+      const entry = state.teams.find((t) => t.id === entryId);
+      if (!entry || !db) return;
+
+      const liveUrl = document.getElementById("sub-live-url").value.trim();
+      const githubUrl = document.getElementById("sub-github-url").value.trim();
+      const videoDriveUrl = document.getElementById("sub-video-url").value.trim();
+      const drivePublicConfirmed = Boolean(document.getElementById("sub-drive-public").checked);
+      const aiChatLink = document.getElementById("sub-aichat-url").value.trim();
+      const architectureUrl = document.getElementById("sub-arch-url").value.trim();
+      const runInstructions = document.getElementById("sub-instructions").value.trim();
+      const copyrightAccepted = Boolean(document.getElementById("sub-copyright-ok").checked);
+      const architectureImage =
+        state.pendingArchDiagramBase64 || entry.deliverables?.architectureImage || "";
+
+      if (lockSubmission) {
+        if (!liveUrl || !githubUrl || !videoDriveUrl || !aiChatLink || !runInstructions) {
+          showToast("Please complete all mandatory deliverable links and walkthrough instructions before locking.", "error");
+          return;
+        }
+        if (!drivePublicConfirmed) {
+          showToast("Please confirm that your 3-minute Google Drive demo video is publicly accessible.", "error");
+          return;
+        }
+        if (!copyrightAccepted) {
+          showToast("Please accept the Copyright & Showcase License Declaration prior to final submission.", "error");
+          return;
+        }
+      }
+
+      try {
+        const updates = {
+          deliverables: {
+            liveUrl,
+            githubUrl,
+            videoDriveUrl,
+            drivePublicConfirmed,
+            aiChatLink,
+            architectureUrl,
+            architectureImage,
+            runInstructions
+          },
+          copyrightAccepted,
+          updatedAt: new Date().toISOString()
+        };
+
+        if (lockSubmission) {
+          updates.status = "SUBMITTED";
+          updates.submissionLocked = true;
+          updates.submittedBy = entry.headRegNo;
+          updates.submittedAt = new Date().toISOString();
+        }
+
+        await updateDoc(getDocRef(COL_TEAMS, entryId), updates);
+        state.pendingArchDiagramBase64 = "";
+        await syncAllFromFirestore(false);
+        if (lockSubmission) {
+          broadcastCrossPortalPulse("SUBMISSION_LOCKED", `${getEntryDisplayName(entry)} locked final project deliverables.`);
+          showToast("Final submission locked and sent to the Evaluation Board!");
+        } else {
+          showToast("Deliverables draft saved.");
+        }
+      } catch (err) {
+        showToast("Save failed: " + err.message, "error");
+      }
+    }
+    window.saveParticipantDeliverables = saveParticipantDeliverables;
+
+    function renderWorkspacePage() {
+      const student = getCurrentStudent();
+      if (!student) {
+        return `
+          <div class="card-dark rounded-[28px] p-8 text-center space-y-4 max-w-lg mx-auto">
+            <h1 class="text-2xl font-display font-bold text-white">Participant Sign-In Required</h1>
+            <p class="text-xs sm:text-sm text-muted">Register with your COMSATS Sahiwal ID card or sign in to access your workspace.</p>
+            <button onclick="openStudentAuthModal('register')" class="btn-lavender px-6 rounded-2xl text-xs">Open Student Portal</button>
+          </div>
+        `;
+      }
+
+      const entry = getStudentEntry(student);
+      const selectedProb = entry
+        ? state.problems.find((p) => p.id === entry.problemId)
+        : null;
+      const scoreInfo = entry ? computeEntryScoreInfo(entry) : null;
+      const d = entry?.deliverables || {};
+      const isLocked = Boolean(entry?.submissionLocked && entry?.status === "SUBMITTED");
 
       return `
         <div class="space-y-6">
-          <!-- Selected Problem & Progress Overview -->
-          <div class="card-dark rounded-[28px] p-6 sm:p-7 space-y-4">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono text-xs text-datum-cyan">${esc(prob ? prob.code : entry.problemId)}</span>
-                  ${statusBadgeHtml(entry.status)}
-                </div>
-                <h2 class="text-xl sm:text-2xl font-display font-bold text-white mt-1">
-                  ${esc(prob ? prob.title : entry.problemId)} ${entry.projectTitle ? `— ${esc(entry.projectTitle)}` : ""}
-                </h2>
-                <p class="text-xs text-muted mt-0.5">${esc(prob ? prob.subtitle : "")}</p>
-              </div>
+          ${renderRealtimeLinkBanner("Participant Workspace")}
 
-              ${
-                !isLocked
-                  ? `<div class="flex flex-wrap items-center gap-2">
-                      <select id="switch-prob-select" class="input-dark text-xs py-2 min-h-[40px] w-auto">
-                        ${state.problems
-                          .map(
-                            (p) =>
-                              `<option value="${esc(p.id)}" ${p.id === entry.problemId ? "selected" : ""}>${esc(p.code)}: ${esc(p.title)}</option>`
-                          )
-                          .join("")}
-                      </select>
-                      <button type="button" onclick="handleSwitchIndividualProblem('${esc(entry.id)}')" class="btn-outline-lavender px-3.5 min-h-[40px] rounded-xl text-xs">
-                        Update Problem
-                      </button>
-                    </div>`
-                  : `<span class="px-3.5 py-1.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 font-ui text-xs font-semibold text-emerald-200">
-                      Submission Locked for Evaluator Review
-                    </span>`
-              }
+          <!-- Student Profile Header -->
+          <div class="card-dark rounded-[28px] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs text-datum-cyan">${esc(student.regNo)}</span>
+                ${statusBadgeHtml(student.status)}
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">${esc(student.fullName)}</h1>
+              <p class="text-xs text-muted">${esc(student.department)} • WhatsApp: <span class="font-mono text-white">${esc(formatWhatsAppDisplay(student.whatsappNumber))}</span></p>
             </div>
-
-            <!-- Development Milestones Checklist -->
-            <div class="space-y-3">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-ui font-semibold text-white">Development Readiness Checklist</span>
-                <span class="font-mono text-datum-amber">${completedCount}/${MILESTONE_LABELS.length} (${progressPct}%)</span>
-              </div>
-              <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-[#38BDF8] to-[#FF8A00] transition-all duration-300" style="width: ${progressPct}%"></div>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
-                ${MILESTONE_LABELS.map(
-                  (lbl, i) => `
-                  <label class="card-elevated rounded-2xl p-3 flex items-center gap-3 cursor-pointer">
-                    <input type="checkbox" ${milestones[i] ? "checked" : ""} ${
-                    isLocked ? "disabled" : ""
-                  } onchange="toggleMilestone('${esc(entry.id)}', ${i}, this.checked)" class="w-4 h-4 accent-[#FF8A00]" />
-                    <span class="text-xs ${milestones[i] ? "text-white font-medium" : "text-muted"}">${esc(lbl)}</span>
-                  </label>
-                `
-                ).join("")}
-              </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="viewIdCardModal('${esc(student.regNo)}')" class="btn-outline-lavender px-4 rounded-2xl text-xs">My ID Card</button>
+              <button onclick="logoutStudent()" class="btn-outline-lavender px-4 rounded-2xl text-xs text-rose-200 border-rose-400/30">Sign Out</button>
             </div>
-          </div>
-
-          <!-- Final Project Deliverables & 3-Minute Google Drive Video Submission -->
-          <div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5">
-            <div class="border-b border-white/10 pb-4">
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Mandatory Submission Portal</span>
-              <h2 class="text-xl sm:text-2xl font-display font-bold text-white mt-0.5">Final Deliverables &amp; 3-Minute Demo Video</h2>
-              <p class="text-xs text-muted mt-1">
-                Evaluation is conducted strictly via your submitted <strong class="text-white">3-minute public Google Drive demo video</strong>, live app URL, GitHub code, AI prompt log, and architecture diagram.
-              </p>
-            </div>
-
-            ${
-              entry.adminResubmissionNote
-                ? `<div class="rounded-2xl bg-sky-500/15 border border-sky-400/35 p-4 text-xs text-sky-100">
-                    <strong>Admin Resubmission Note:</strong> ${esc(entry.adminResubmissionNote)}
-                  </div>`
-                : ""
-            }
-
-            <form onsubmit="handleLockFinalSubmission(event, '${esc(entry.id)}')" class="space-y-4">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-ui font-medium text-muted mb-1">Project Title *</label>
-                  <input type="text" id="sub-project-title" required ${isLocked ? "disabled" : ""} value="${esc(
-                    entry.projectTitle || ""
-                  )}" placeholder="e.g., AgriSense Punjab Crop Advisor" class="input-dark" />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-ui font-medium text-muted mb-1">3-Minute Demo Video (Google Drive Link) *</label>
-                  <input type="url" id="sub-video-url" required ${isLocked ? "disabled" : ""} value="${esc(
-                    d.videoDriveUrl || d.demoVideoUrl || ""
-                  )}" placeholder="https://drive.google.com/file/d/..." class="input-dark" />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-ui font-medium text-muted mb-1">Live Deployed Application URL *</label>
-                  <input type="url" id="sub-live-url" required ${isLocked ? "disabled" : ""} value="${esc(
-                    d.liveUrl || ""
-                  )}" placeholder="https://your-app.vercel.app" class="input-dark" />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-ui font-medium text-muted mb-1">GitHub Source Code Repository URL *</label>
-                  <input type="url" id="sub-github-url" required ${isLocked ? "disabled" : ""} value="${esc(
-                    d.githubUrl || d.repoUrl || ""
-                  )}" placeholder="https://github.com/username/project" class="input-dark" />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-ui font-medium text-muted mb-1">AI Chat / Prompt Engineering Log URL *</label>
-                  <input type="url" id="sub-aichat-url" required ${isLocked ? "disabled" : ""} value="${esc(
-                    d.aiChatLink || ""
-                  )}" placeholder="https://gemini.google.com/share/... or ChatGPT/Claude share link" class="input-dark" />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-ui font-medium text-muted mb-1">System Architecture Diagram URL (Optional if uploaded below)</label>
-                  <input type="url" id="sub-arch-url" ${isLocked ? "disabled" : ""} value="${esc(
-                    d.architectureUrl || ""
-                  )}" placeholder="https://drive.google.com/..." class="input-dark" />
-                </div>
-              </div>
-
-              ${
-                !isLocked
-                  ? `<div>
-                      <label class="block text-xs font-ui font-medium text-muted mb-1">Or Upload Architecture Diagram Image (PNG/JPG)</label>
-                      <input type="file" accept="image/*" onchange="handleArchDiagramUpload(event)" class="input-dark text-xs" />
-                    </div>`
-                  : ""
-              }
-
-              ${
-                d.architectureImage || state.pendingArchDiagramBase64
-                  ? `<div class="p-3 rounded-2xl bg-black/25 border border-white/10">
-                      <div class="text-[11px] font-ui text-muted mb-2">Attached Architecture Diagram Preview:</div>
-                      <img src="${esc(state.pendingArchDiagramBase64 || d.architectureImage)}" alt="Architecture Diagram" class="max-h-56 rounded-xl object-contain" />
-                    </div>`
-                  : ""
-              }
-
-              <div>
-                <label class="block text-xs font-ui font-medium text-muted mb-1">Evaluator Walkthrough &amp; Test Credentials / Instructions *</label>
-                <textarea id="sub-instructions" rows="3" required ${isLocked ? "disabled" : ""} placeholder="Provide step-by-step instructions, sample inputs, or test credentials for evaluators reviewing your 3-min video and live app..." class="input-dark">${esc(
-                  d.runInstructions || ""
-                )}</textarea>
-              </div>
-
-              <div class="space-y-2.5 pt-1">
-                <label class="flex items-start gap-2.5 text-xs text-white/90 cursor-pointer">
-                  <input type="checkbox" id="sub-drive-public" required ${isLocked ? "disabled" : ""} ${
-                    d.drivePublicConfirmed ? "checked" : ""
-                  } class="mt-0.5 w-4 h-4 accent-[#FF8A00]" />
-                  <span>I confirm my 3-minute Google Drive demo video sharing permission is set to <strong>"Anyone with the link can view"</strong>.</span>
-                </label>
-
-                <label class="flex items-start gap-2.5 text-xs text-white/90 cursor-pointer">
-                  <input type="checkbox" id="sub-copyright-consent" required ${isLocked ? "disabled" : ""} ${
-                    entry.copyrightAccepted ? "checked" : ""
-                  } class="mt-0.5 w-4 h-4 accent-[#FF8A00]" />
-                  <span>I confirm this is my original participant work and agree to the <strong>DATUM Society Copyright &amp; Campus Showcase License</strong>.</span>
-                </label>
-              </div>
-
-              ${
-                !isLocked
-                  ? `<div class="flex flex-wrap gap-3 pt-2">
-                      <button type="button" onclick="handleSaveDraftDeliverables('${esc(entry.id)}')" class="btn-outline-lavender px-5 rounded-2xl text-xs">
-                        Save Draft
-                      </button>
-                      <button type="submit" class="btn-lavender px-6 rounded-2xl text-xs sm:text-sm">
-                        Lock &amp; Submit Final Project
-                      </button>
-                    </div>`
-                  : `<div class="rounded-2xl bg-emerald-950/40 border border-emerald-400/35 p-4 text-xs text-emerald-100">
-                      Submitted on <strong>${formatDateTime(entry.submittedAt)}</strong>. Your deliverables are live in the Judges Panel for evaluation.
-                    </div>`
-              }
-            </form>
           </div>
 
           ${
-            isPublished
-              ? `<div class="card-dark rounded-[28px] p-6 space-y-3 border border-emerald-400/40">
-                  <div class="flex items-center justify-between">
-                    <h3 class="font-display font-bold text-lg text-white">Verified Evaluation Result</h3>
-                    <span class="font-mono text-lg font-bold text-emerald-300">${scoreInfo.avgScore} / 100</span>
-                  </div>
-                  ${
-                    scoreInfo.remarksList.length
-                      ? `<div class="space-y-1.5 text-xs text-muted">
-                          <div class="font-ui font-semibold text-white">Evaluator Feedback:</div>
-                          ${scoreInfo.remarksList.map((r) => `<p class="p-3 rounded-xl bg-white/[0.04]">• ${esc(r)}</p>`).join("")}
-                        </div>`
-                      : ""
-                  }
+            student.status === "PENDING"
+              ? `<div class="datum-banner-surface rounded-[28px] p-6 space-y-3">
+                  <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 font-ui text-xs font-bold text-amber-200">
+                    Verification Pending
+                  </span>
+                  <h2 class="text-xl font-display font-bold text-white">Your CUI Sahiwal Student ID Card is Under Review</h2>
+                  <p class="text-xs sm:text-sm text-white/85 leading-relaxed">
+                    Once the Organizing Committee approves your student ID card, you will immediately be able to select your problem statement and submit your project deliverables here.
+                  </p>
+                  <button onclick="openContactModal()" class="btn-outline-lavender px-4 rounded-xl text-xs">Contact Event Heads for Quick Verification</button>
                 </div>`
-              : ""
+              : student.status === "REJECTED"
+              ? `<div class="card-dark rounded-[28px] p-6 border-rose-400/40 space-y-2">
+                  <h2 class="text-lg font-display font-bold text-rose-200">Registration Rejected</h2>
+                  <p class="text-xs text-muted">Please contact the DATUM Society Event Heads to resolve your student ID verification.</p>
+                </div>`
+              : !entry
+              ? `<div class="card-dark rounded-[28px] p-6 sm:p-8 space-y-5">
+                  <div>
+                    <span class="text-xs font-ui font-semibold uppercase tracking-wider text-emerald-300">ID Verified • Step 01</span>
+                    <h2 class="text-xl sm:text-2xl font-display font-bold text-white mt-0.5">Select Your Challenge Problem Statement</h2>
+                    <p class="text-xs sm:text-sm text-muted mt-1">Choose at least one official problem set to build your GenAI-powered project.</p>
+                  </div>
+
+                  <form onsubmit="enrollParticipantInProblem(event)" class="space-y-4 max-w-xl">
+                    <div>
+                      <label class="block text-xs font-ui text-muted mb-1">Official Problem Set *</label>
+                      <select id="enroll-problem-select" class="input-dark text-xs">
+                        ${state.problems
+                          .map(
+                            (p) =>
+                              `<option value="${esc(p.id)}" ${
+                                state.selectedProblemId === p.id ? "selected" : ""
+                              }>${esc(p.code)}: ${esc(p.title)} — ${esc(p.subtitle)}</option>`
+                          )
+                          .join("")}
+                      </select>
+                    </div>
+                    <button type="submit" class="btn-lavender px-6 rounded-2xl text-xs sm:text-sm">
+                      Confirm Problem Selection &amp; Enroll →
+                    </button>
+                  </form>
+                </div>`
+              : `<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <!-- Left Column: Enrolled Track & Milestones -->
+                  <div class="lg:col-span-5 space-y-6">
+                    <div class="card-dark rounded-[28px] p-6 space-y-3">
+                      <div class="flex items-center justify-between">
+                        <span class="font-mono text-xs text-datum-cyan">${esc(selectedProb?.code || entry.problemId)}</span>
+                        ${statusBadgeHtml(entry.status)}
+                      </div>
+                      <h2 class="text-xl font-display font-bold text-white">${esc(selectedProb?.title || entry.problemId)}</h2>
+                      <p class="text-xs text-muted">${esc(selectedProb?.subtitle || "")}</p>
+                      <button onclick="selectProblemTab('${esc(entry.problemId)}'); navigate('problems');" class="btn-outline-lavender w-full rounded-xl text-xs">
+                        View Problem Specifications ↗
+                      </button>
+                    </div>
+
+                    ${
+                      scoreInfo && scoreInfo.isAdminVerified && scoreInfo.avgScore !== null
+                        ? `<div class="datum-banner-surface rounded-[28px] p-6 space-y-2">
+                            <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Official Verified Evaluation</span>
+                            <div class="font-mono text-3xl font-bold text-white">${scoreInfo.avgScore} <span class="text-sm text-muted">/ 100</span></div>
+                            ${
+                              scoreInfo.remarksList.length
+                                ? `<div class="text-xs text-white/90 pt-2 border-t border-white/15 space-y-1">
+                                    <div class="font-semibold text-datum-cyan">Evaluator Remarks:</div>
+                                    ${scoreInfo.remarksList.map((r) => `<p>• ${esc(r)}</p>`).join("")}
+                                  </div>`
+                                : ""
+                            }
+                          </div>`
+                        : ""
+                    }
+
+                    <div class="card-dark rounded-[28px] p-6 space-y-3">
+                      <h3 class="font-display font-bold text-base text-white">Development Milestones</h3>
+                      <div class="space-y-2">
+                        ${MILESTONE_LABELS.map((lbl, idx) => {
+                          const checked = Boolean(entry.milestones && entry.milestones[idx]);
+                          return `
+                            <label class="card-elevated rounded-xl p-3 flex items-start gap-2.5 text-xs cursor-pointer">
+                              <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleParticipantMilestone('${esc(entry.id)}', ${idx}, this.checked)" class="mt-0.5 w-4 h-4 accent-amber-500" />
+                              <span class="${checked ? "text-emerald-200 line-through" : "text-white/90"}">${esc(lbl)}</span>
+                            </label>
+                          `;
+                        }).join("")}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right Column: Final Deliverables & 3-Min Demo Video Form -->
+                  <div class="lg:col-span-7 card-dark rounded-[28px] p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                      <div>
+                        <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Final Evaluation Package</span>
+                        <h2 class="text-xl font-display font-bold text-white mt-0.5">Project Deliverables &amp; 3-Min Demo Video</h2>
+                      </div>
+                      ${
+                        isLocked
+                          ? `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-ui text-xs font-bold text-emerald-200">Locked &amp; Submitted ✓</span>`
+                          : ""
+                      }
+                    </div>
+
+                    <form onsubmit="saveParticipantDeliverables(event, '${esc(entry.id)}', true)" class="space-y-3.5">
+                      <div>
+                        <label class="block text-xs font-ui text-muted mb-1">1. Working Application / Live Deployment URL *</label>
+                        <input type="url" id="sub-live-url" value="${esc(d.liveUrl || "")}" ${isLocked ? "disabled" : ""} placeholder="https://your-app.vercel.app" class="input-dark text-xs" />
+                      </div>
+
+                      <div>
+                        <label class="block text-xs font-ui text-muted mb-1">2. GitHub Source Code Repository URL *</label>
+                        <input type="url" id="sub-github-url" value="${esc(d.githubUrl || d.repoUrl || "")}" ${isLocked ? "disabled" : ""} placeholder="https://github.com/username/project-repo" class="input-dark text-xs" />
+                      </div>
+
+                      <div class="card-elevated rounded-2xl p-4 space-y-2.5">
+                        <label class="block text-xs font-ui font-semibold text-datum-cyan">3. Public 3-Minute Google Drive Demo Video Link *</label>
+                        <input type="url" id="sub-video-url" value="${esc(d.videoDriveUrl || d.demoVideoUrl || "")}" ${isLocked ? "disabled" : ""} placeholder="https://drive.google.com/file/d/.../view?usp=sharing" class="input-dark text-xs" />
+                        <label class="flex items-start gap-2 text-xs text-white/90 cursor-pointer">
+                          <input type="checkbox" id="sub-drive-public" ${d.drivePublicConfirmed ? "checked" : ""} ${isLocked ? "disabled" : ""} class="mt-0.5 w-4 h-4 accent-amber-500" />
+                          <span>I confirm Google Drive link sharing is set to <strong>"Anyone with the link can view"</strong> (required for evaluator scoring).</span>
+                        </label>
+                      </div>
+
+                      <div>
+                        <label class="block text-xs font-ui text-muted mb-1">4. AI Chat / Prompt Engineering Log URL *</label>
+                        <input type="url" id="sub-aichat-url" value="${esc(d.aiChatLink || "")}" ${isLocked ? "disabled" : ""} placeholder="https://chatgpt.com/share/... or Gemini / Claude share link" class="input-dark text-xs" />
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-xs font-ui text-muted mb-1">5. System Architecture Diagram URL</label>
+                          <input type="url" id="sub-arch-url" value="${esc(d.architectureUrl || "")}" ${isLocked ? "disabled" : ""} placeholder="https://..." class="input-dark text-xs" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-ui text-muted mb-1">Or Upload Diagram Image</label>
+                          <input type="file" accept="image/*" ${isLocked ? "disabled" : ""} onchange="handleArchDiagramFileChange(event)" class="input-dark text-xs" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label class="block text-xs font-ui text-muted mb-1">6. Walkthrough &amp; Test Input Instructions for Evaluators *</label>
+                        <textarea id="sub-instructions" rows="3" ${isLocked ? "disabled" : ""} placeholder="Provide demo credentials, sample inputs, and how your GenAI pipeline solves the problem..." class="input-dark text-xs">${esc(d.runInstructions || "")}</textarea>
+                      </div>
+
+                      <label class="card-elevated rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-white/90 cursor-pointer">
+                        <input type="checkbox" id="sub-copyright-ok" ${entry.copyrightAccepted ? "checked" : ""} ${isLocked ? "disabled" : ""} class="mt-0.5 w-4 h-4 accent-amber-500" />
+                        <span>I confirm this is my original work and grant DATUM Society &amp; CUI Sahiwal a non-exclusive educational &amp; showcase license.</span>
+                      </label>
+
+                      ${
+                        !isLocked
+                          ? `<div class="flex flex-wrap items-center gap-3 pt-2">
+                              <button type="button" onclick="saveParticipantDeliverables(event, '${esc(entry.id)}', false)" class="btn-outline-lavender px-5 rounded-2xl text-xs">
+                                Save Draft
+                              </button>
+                              <button type="submit" class="btn-lavender flex-1 rounded-2xl text-xs sm:text-sm">
+                                Lock &amp; Submit Final Project
+                              </button>
+                            </div>`
+                          : `<p class="text-xs text-emerald-300">Submitted at ${formatDateTime(entry.submittedAt)}. Contact Admin Console if you need resubmission unlocked.</p>`
+                      }
+                    </form>
+                  </div>
+                </div>`
           }
         </div>
       `;
     }
 
-    async function handleSwitchIndividualProblem(entryId) {
-      if (!db) return;
-      const newProbId = document.getElementById("switch-prob-select")?.value;
-      if (!newProbId) return;
-      try {
-        await updateDoc(getDocRef(COL_TEAMS, entryId), { problemId: newProbId });
-        await syncAllFromFirestore(false);
-        showToast("Problem statement updated.");
-      } catch (err) {
-        showToast("Failed to update problem: " + err.message, "error");
-      }
-    }
-    window.handleSwitchIndividualProblem = handleSwitchIndividualProblem;
-
-    async function toggleMilestone(entryId, idx, checked) {
-      if (!db) return;
-      const entry = state.teams.find((t) => t.id === entryId);
-      if (!entry) return;
-      const next = Array.isArray(entry.milestones)
-        ? [...entry.milestones]
-        : [false, false, false, false, false, false];
-      next[idx] = Boolean(checked);
-      try {
-        await updateDoc(getDocRef(COL_TEAMS, entryId), { milestones: next });
-        await syncAllFromFirestore(false);
-      } catch (err) {
-        showToast("Could not update checklist.", "error");
-      }
-    }
-    window.toggleMilestone = toggleMilestone;
-
-    async function handleArchDiagramUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      try {
-        const compressed = await compressImageFile(file, 880, false);
-        state.pendingArchDiagramBase64 = compressed;
-        showToast("Architecture diagram attached.");
-        renderApp();
-      } catch (err) {
-        showToast(err.message || "Failed to process image.", "error");
-      }
-    }
-    window.handleArchDiagramUpload = handleArchDiagramUpload;
-
-    function collectSubmissionFormPayload(existingEntry) {
-      const existingDeliv = existingEntry?.deliverables || {};
-      return {
-        projectTitle: document.getElementById("sub-project-title")?.value.trim() || "",
-        copyrightAccepted: Boolean(document.getElementById("sub-copyright-consent")?.checked),
-        deliverables: {
-          videoDriveUrl: document.getElementById("sub-video-url")?.value.trim() || "",
-          liveUrl: document.getElementById("sub-live-url")?.value.trim() || "",
-          githubUrl: document.getElementById("sub-github-url")?.value.trim() || "",
-          aiChatLink: document.getElementById("sub-aichat-url")?.value.trim() || "",
-          architectureUrl: document.getElementById("sub-arch-url")?.value.trim() || "",
-          architectureImage: state.pendingArchDiagramBase64 || existingDeliv.architectureImage || "",
-          runInstructions: document.getElementById("sub-instructions")?.value.trim() || "",
-          drivePublicConfirmed: Boolean(document.getElementById("sub-drive-public")?.checked)
-        }
-      };
-    }
-
-    async function handleSaveDraftDeliverables(entryId) {
-      if (!db) return;
-      const entry = state.teams.find((t) => t.id === entryId);
-      if (!entry) return;
-      try {
-        const payload = collectSubmissionFormPayload(entry);
-        await updateDoc(getDocRef(COL_TEAMS, entryId), payload);
-        state.pendingArchDiagramBase64 = "";
-        await syncAllFromFirestore(false);
-        showToast("Draft saved to Cloud Firestore.");
-      } catch (err) {
-        showToast("Failed to save draft: " + err.message, "error");
-      }
-    }
-    window.handleSaveDraftDeliverables = handleSaveDraftDeliverables;
-
-    async function handleLockFinalSubmission(e, entryId) {
-      e.preventDefault();
-      if (!db) return;
-      const entry = state.teams.find((t) => t.id === entryId);
-      const student = getCurrentStudent();
-      if (!entry || !student) return;
-
-      const payload = collectSubmissionFormPayload(entry);
-      if (!payload.deliverables.drivePublicConfirmed || !payload.copyrightAccepted) {
-        showToast("Please confirm both Google Drive visibility and Copyright consent.", "error");
-        return;
-      }
-
-      openConfirmModal(
-        "Lock & Submit Final Project?",
-        "Once submitted, your deliverables and 3-minute demo video link will be locked for evaluator scoring unless Admin reopens resubmission.",
-        async () => {
-          try {
-            const now = new Date().toISOString();
-            await updateDoc(getDocRef(COL_TEAMS, entryId), {
-              ...payload,
-              status: "SUBMITTED",
-              submissionLocked: true,
-              submissionCount: Number(entry.submissionCount || 0) + 1,
-              submittedBy: student.regNo,
-              submittedAt: now
-            });
-            state.pendingArchDiagramBase64 = "";
-            await syncAllFromFirestore(false);
-            broadcastCrossPortalPulse("PROJECT_SUBMITTED", `${student.fullName} (${student.regNo}) locked final submission.`);
-            showToast("Project locked and submitted! Evaluators can now inspect your 3-min demo video.");
-          } catch (err) {
-            showToast("Submission failed: " + err.message, "error");
-          }
-        }
-      );
-    }
-    window.handleLockFinalSubmission = handleLockFinalSubmission;
-
     // =========================================================================
-    // 12. JUDGES PANEL (RESTRICTED ACCESS + ASYNCHRONOUS VIDEO SCORING)
+    // 12. JUDGES PANEL (RESTRICTED EVALUATOR LOGIN & RUBRIC SCORING BOARD)
     // =========================================================================
     function handleJudgeNavClick() {
-      if (state.activeJudgeId) {
+      if (state.activeJudgeId && state.judges.some((j) => j.id === state.activeJudgeId)) {
         navigate("judge");
       } else {
         openJudgeLoginModal();
@@ -5210,31 +5319,30 @@
         <div class="space-y-5">
           <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <div>
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Restricted Jury Access</span>
-              <h3 class="text-xl font-display font-bold text-white mt-0.5">Challenge Evaluator Sign In</h3>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Appointed Evaluation Panel</span>
+              <h3 class="text-xl font-display font-bold text-white mt-0.5">Evaluator Sign In</h3>
             </div>
             <button onclick="closeModal()" class="text-muted hover:text-white p-1.5">✕</button>
           </div>
 
           <form onsubmit="handleJudgeLogin(event)" class="space-y-4">
             <div>
-              <label class="block text-xs font-ui font-medium text-muted mb-1">Select Appointed Evaluator *</label>
-              <select id="judge-select-id" class="input-dark">
+              <label class="block text-xs font-ui font-medium text-muted mb-1">Select Evaluator Profile *</label>
+              <select id="judge-select-id" class="input-dark text-xs">
                 ${state.judges
                   .map(
-                    (j) => `<option value="${esc(j.id)}">${esc(j.seatLabel || j.id)} — ${esc(j.name)}</option>`
+                    (j) =>
+                      `<option value="${esc(j.id)}">${esc(j.seatLabel || j.id)} — ${esc(j.name)}</option>`
                   )
                   .join("")}
               </select>
             </div>
-
             <div>
               <label class="block text-xs font-ui font-medium text-muted mb-1">Evaluator Access Code *</label>
-              <input type="password" id="judge-access-code" required placeholder="Enter secret evaluator code" class="input-dark font-mono" />
+              <input type="password" id="judge-access-code" required placeholder="Enter assigned evaluator code" class="input-dark font-mono" />
             </div>
-
             <button type="submit" class="btn-lavender w-full rounded-2xl text-xs sm:text-sm">
-              Unlock Evaluation Panel
+              Enter Judges Panel →
             </button>
           </form>
         </div>
@@ -5244,14 +5352,10 @@
 
     function handleJudgeLogin(e) {
       e.preventDefault();
-      const judgeId = document.getElementById("judge-select-id").value;
+      const jid = document.getElementById("judge-select-id").value;
       const code = document.getElementById("judge-access-code").value.trim();
-      const judge = state.judges.find((j) => j.id === judgeId);
-      if (!judge) {
-        showToast("Evaluator profile not found.", "error");
-        return;
-      }
-      if (String(judge.accessCode || "").trim().toUpperCase() !== code.toUpperCase()) {
+      const judge = state.judges.find((j) => j.id === jid);
+      if (!judge || String(judge.accessCode || "").trim() !== code) {
         showToast("Invalid Evaluator Access Code.", "error");
         return;
       }
@@ -5260,7 +5364,7 @@
       closeModal();
       renderHeaderControls();
       navigate("judge");
-      showToast(`Signed in as ${judge.name}.`);
+      showToast(`Welcome, ${judge.name}!`);
     }
     window.handleJudgeLogin = handleJudgeLogin;
 
@@ -5274,30 +5378,32 @@
     window.logoutJudge = logoutJudge;
 
     function renderJudgePage() {
-      const judge = state.activeJudgeId
-        ? state.judges.find((j) => j.id === state.activeJudgeId)
-        : null;
+      const judge = state.judges.find((j) => j.id === state.activeJudgeId);
       if (!judge) {
         return `
           <div class="card-dark rounded-[28px] p-8 text-center space-y-4 max-w-lg mx-auto">
             <h1 class="text-2xl font-display font-bold text-white">Evaluator Authentication Required</h1>
-            <p class="text-xs text-muted">Please sign in with your appointed Evaluator Access Code.</p>
             <button onclick="openJudgeLoginModal()" class="btn-lavender px-6 rounded-2xl text-xs">Evaluator Sign In</button>
           </div>
         `;
       }
 
-      const criteria = (state.config && state.config.judgingCriteria) || DEFAULT_CONFIG.judgingCriteria;
-      const realSubmitted = state.teams.filter((t) => t.status === "SUBMITTED");
-      const entriesToEvaluate = realSubmitted.length ? realSubmitted : MOCK_JUDGE_ENTRIES;
-      const isShowingSample = realSubmitted.length === 0;
+      const submittedEntries = state.teams.filter((t) => t.status === "SUBMITTED");
+      const entriesPool = submittedEntries.length ? submittedEntries : MOCK_JUDGE_ENTRIES;
+      const criteria =
+        Array.isArray(state.config?.judgingCriteria) && state.config.judgingCriteria.length
+          ? state.config.judgingCriteria
+          : DEFAULT_CONFIG.judgingCriteria;
 
       const selectedEntry =
-        entriesToEvaluate.find((t) => t.id === state.selectedJudgeTeamId) || entriesToEvaluate[0];
+        entriesPool.find((e) => e.id === state.selectedJudgeTeamId) || entriesPool[0];
       const existingEval =
         selectedEntry && selectedEntry.judgeEvaluations
-          ? selectedEntry.judgeEvaluations[judge.id] || null
+          ? selectedEntry.judgeEvaluations[judge.id]
           : null;
+      const d = selectedEntry?.deliverables || {};
+      const vidUrl = d.videoDriveUrl || d.demoVideoUrl || "";
+      const ghUrl = d.githubUrl || d.repoUrl || "";
 
       return `
         <div class="space-y-6">
@@ -5305,51 +5411,49 @@
 
           <div class="card-dark rounded-[28px] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">${esc(judge.seatLabel || "Appointed Evaluator")}</span>
-              <h1 class="text-2xl font-display font-bold text-white">${esc(judge.name)}</h1>
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">${esc(judge.seatLabel || "Evaluator")} • Video-Based Review</span>
+              <h1 class="text-2xl sm:text-3xl font-display font-bold text-white mt-0.5">${esc(judge.name)}</h1>
               <p class="text-xs text-muted">${esc(judge.title || "")} ${judge.company ? `• ${esc(judge.company)}` : ""}</p>
             </div>
-            <button onclick="logoutJudge()" class="btn-outline-lavender px-4 rounded-2xl text-xs text-rose-200 border-rose-400/30 self-start sm:self-center">
-              Lock &amp; Sign Out
+            <button onclick="logoutJudge()" class="btn-outline-lavender px-4 rounded-2xl text-xs text-rose-200 border-rose-400/30 self-start sm:self-auto">
+              Sign Out
             </button>
           </div>
 
-          ${
-            isShowingSample
-              ? `<div class="rounded-2xl bg-amber-500/15 border border-amber-400/35 p-4 text-xs text-amber-100">
-                  <strong>Preview Mode:</strong> No student submissions are locked yet, so sample entries are displayed below to preview the rubric interface.
-                </div>`
-              : ""
-          }
-
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Left Queue -->
+            <!-- Left: Submitted Participants List -->
             <div class="lg:col-span-4 card-dark rounded-[28px] p-5 space-y-3">
               <div class="flex items-center justify-between">
-                <h2 class="font-display font-bold text-base text-white">Submissions Queue</h2>
-                <span class="font-mono text-xs text-datum-amber">${entriesToEvaluate.length}</span>
+                <h2 class="font-display font-bold text-base text-white">Submissions (${submittedEntries.length})</h2>
+                ${
+                  !submittedEntries.length
+                    ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-ui text-[10px] font-semibold">Sample Preview</span>`
+                    : ""
+                }
               </div>
+
               <div class="space-y-2">
-                ${entriesToEvaluate
-                  .map((t) => {
-                    const prob = state.problems.find((p) => p.id === t.problemId);
-                    const myScore = t.judgeEvaluations && t.judgeEvaluations[judge.id];
-                    const active = selectedEntry && selectedEntry.id === t.id;
+                ${entriesPool
+                  .map((entry) => {
+                    const isSelected = selectedEntry && selectedEntry.id === entry.id;
+                    const myScore = entry.judgeEvaluations?.[judge.id]?.totalScore;
+                    const prob = state.problems.find((p) => p.id === entry.problemId);
                     return `
-                      <button onclick="selectJudgeTeam('${esc(t.id)}')" class="w-full text-left p-3.5 rounded-2xl border transition ${
-                        active
+                      <button type="button" onclick="selectJudgeTeam('${esc(entry.id)}')" class="w-full text-left rounded-2xl p-3.5 transition border ${
+                        isSelected
                           ? "bg-amber-500/15 border-datum-amber"
-                          : "card-elevated hover:border-white/25"
+                          : "card-elevated border-white/10 hover:border-white/25"
                       }">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="font-display font-bold text-sm text-white truncate">${esc(getEntryDisplayName(t))}</span>
+                          <span class="font-display font-bold text-sm text-white truncate">${esc(getEntryDisplayName(entry))}</span>
                           ${
-                            myScore
-                              ? `<span class="font-mono text-xs font-bold text-emerald-300">${myScore.totalScore}/100</span>`
-                              : `<span class="text-[11px] font-ui text-amber-300">Pending</span>`
+                            typeof myScore === "number"
+                              ? `<span class="font-mono text-xs font-bold text-emerald-300">${myScore}/100</span>`
+                              : `<span class="font-ui text-[10px] text-datum-amber">Unscored</span>`
                           }
                         </div>
-                        <div class="text-[11px] font-mono text-datum-cyan mt-0.5">${esc(t.headRegNo)} • ${esc(prob ? prob.title : t.problemId)}</div>
+                        <div class="font-mono text-[11px] text-datum-cyan mt-0.5">${esc(entry.headRegNo)}</div>
+                        <div class="text-[11px] text-muted truncate mt-0.5">${esc(prob ? prob.title : entry.problemId)}</div>
                       </button>
                     `;
                   })
@@ -5357,100 +5461,95 @@
               </div>
             </div>
 
-            <!-- Right Inspection & Rubric Scoring -->
-            <div class="lg:col-span-8 card-dark rounded-[28px] p-6 sm:p-7 space-y-5">
+            <!-- Right: Deliverables Inspection & Weighted Rubric Form -->
+            <div class="lg:col-span-8 card-dark rounded-[28px] p-6 space-y-5">
               ${
                 selectedEntry
-                  ? (() => {
-                      const prob = state.problems.find((p) => p.id === selectedEntry.problemId);
-                      const d = selectedEntry.deliverables || {};
-                      const vidUrl = d.videoDriveUrl || d.demoVideoUrl || "";
-                      const ghUrl = d.githubUrl || d.repoUrl || "";
-                      return `
-                        <div class="border-b border-white/10 pb-4 space-y-2">
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-mono text-xs text-datum-cyan">${esc(selectedEntry.headRegNo)} • ${esc(prob ? `${prob.code} (${prob.title})` : selectedEntry.problemId)}</span>
-                            ${selectedEntry.isMock ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-ui font-bold">SAMPLE ENTRY</span>` : ""}
-                          </div>
-                          <h2 class="text-2xl font-display font-bold text-white">
-                            ${esc(getEntryDisplayName(selectedEntry))} ${selectedEntry.projectTitle ? `— ${esc(selectedEntry.projectTitle)}` : ""}
-                          </h2>
-                          <div class="flex flex-wrap gap-2 pt-1">
-                            ${
-                              vidUrl
-                                ? `<a href="${esc(vidUrl)}" target="_blank" rel="noopener noreferrer" class="btn-lavender px-4 rounded-xl text-xs flex items-center justify-center">
-                                    Watch 3-Min Demo Video ↗
-                                  </a>`
-                                : ""
-                            }
-                            ${
-                              d.liveUrl
-                                ? `<a href="${esc(d.liveUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-4 rounded-xl text-xs flex items-center justify-center">
-                                    Open Live App ↗
-                                  </a>`
-                                : ""
-                            }
-                            ${
-                              ghUrl
-                                ? `<a href="${esc(ghUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-4 rounded-xl text-xs flex items-center justify-center">
-                                    GitHub Repo ↗
-                                  </a>`
-                                : ""
-                            }
-                            ${
-                              d.aiChatLink
-                                ? `<a href="${esc(d.aiChatLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-4 rounded-xl text-xs flex items-center justify-center">
-                                    AI Prompt Log ↗
-                                  </a>`
-                                : ""
-                            }
-                          </div>
+                  ? `<div class="space-y-5">
+                      <div class="border-b border-white/10 pb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span class="font-mono text-xs text-datum-cyan">${esc(selectedEntry.headRegNo)}</span>
+                          <h2 class="text-xl sm:text-2xl font-display font-bold text-white">${esc(getEntryDisplayName(selectedEntry))}</h2>
                         </div>
-
                         ${
-                          d.runInstructions
-                            ? `<div class="card-elevated rounded-2xl p-4 space-y-1">
-                                <div class="text-xs font-ui font-semibold text-datum-amber">Participant Walkthrough Instructions</div>
-                                <p class="text-xs text-white/90 leading-relaxed whitespace-pre-line">${esc(d.runInstructions)}</p>
-                              </div>`
+                          selectedEntry.isMock
+                            ? `<span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/35 font-ui text-xs font-semibold text-amber-200">Sample Preview Entry</span>`
+                            : statusBadgeHtml(selectedEntry.status)
+                        }
+                      </div>
+
+                      <!-- Deliverables Links -->
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        ${
+                          vidUrl
+                            ? `<a href="${esc(vidUrl)}" target="_blank" rel="noopener noreferrer" class="btn-lavender px-4 rounded-xl flex items-center justify-center">
+                                Watch 3-Min Demo Video ↗
+                              </a>`
                             : ""
                         }
+                        ${
+                          d.liveUrl
+                            ? `<a href="${esc(d.liveUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-4 rounded-xl flex items-center justify-center">
+                                Open Live App ↗
+                              </a>`
+                            : ""
+                        }
+                        ${
+                          ghUrl
+                            ? `<a href="${esc(ghUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-4 rounded-xl flex items-center justify-center">
+                                GitHub Source Code ↗
+                              </a>`
+                            : ""
+                        }
+                        ${
+                          d.aiChatLink
+                            ? `<a href="${esc(d.aiChatLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-lavender px-4 rounded-xl flex items-center justify-center">
+                                AI Prompt Log ↗
+                              </a>`
+                            : ""
+                        }
+                      </div>
 
-                        <form onsubmit="submitJudgeScore(event, '${esc(selectedEntry.id)}', ${Boolean(selectedEntry.isMock)})" class="space-y-4">
-                          <h3 class="font-display font-bold text-lg text-white">Weighted Evaluation Rubric (100 Points)</h3>
-                          <div class="space-y-3">
-                            ${criteria
-                              .map((c) => {
-                                const savedVal =
-                                  existingEval && existingEval.scores && typeof existingEval.scores[c.id] === "number"
-                                    ? existingEval.scores[c.id]
-                                    : "";
-                                return `
-                                  <div class="card-elevated rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div class="text-xs sm:text-sm font-medium text-white">
-                                      ${esc(c.name)} <span class="font-mono text-datum-amber">(Max ${esc(c.weight)})</span>
-                                    </div>
-                                    <input type="number" min="0" max="${esc(c.weight)}" step="0.5" required data-crit-id="${esc(c.id)}" value="${esc(savedVal)}" placeholder="0 - ${esc(c.weight)}" class="judge-crit-input input-dark w-full sm:w-28 font-mono text-center" />
-                                  </div>
-                                `;
-                              })
-                              .join("")}
-                          </div>
+                      ${
+                        d.runInstructions
+                          ? `<div class="card-elevated rounded-2xl p-4 text-xs text-muted space-y-1">
+                              <div class="font-ui font-semibold text-white">Participant Walkthrough Instructions:</div>
+                              <p class="leading-relaxed whitespace-pre-line">${esc(d.runInstructions)}</p>
+                            </div>`
+                          : ""
+                      }
 
-                          <div>
-                            <label class="block text-xs font-ui font-medium text-muted mb-1">Evaluator Remarks &amp; Technical Feedback *</label>
-                            <textarea id="judge-remarks" rows="3" required placeholder="Provide constructive feedback on architecture, AI integration, and video demo..." class="input-dark">${esc(
-                              existingEval?.remarks || ""
-                            )}</textarea>
-                          </div>
+                      <!-- Rubric Form -->
+                      <form onsubmit="submitJudgeScore(event, '${esc(selectedEntry.id)}', ${Boolean(selectedEntry.isMock)})" class="space-y-3.5 pt-2 border-t border-white/10">
+                        <h3 class="font-display font-bold text-base text-white">100-Point Evaluation Scorecard</h3>
+                        <div class="space-y-2.5">
+                          ${criteria
+                            .map((c) => {
+                              const prevVal =
+                                existingEval && existingEval.scores && typeof existingEval.scores[c.id] === "number"
+                                  ? existingEval.scores[c.id]
+                                  : "";
+                              return `
+                                <div class="card-elevated rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                  <label class="text-xs font-medium text-white">${esc(c.name)} <span class="text-datum-amber font-mono">(Max ${esc(c.weight)})</span></label>
+                                  <input type="number" step="0.5" min="0" max="${esc(c.weight)}" required data-crit-id="${esc(c.id)}" value="${esc(prevVal)}" placeholder="0 - ${esc(c.weight)}" class="judge-crit-input input-dark font-mono text-xs sm:w-28" />
+                                </div>
+                              `;
+                            })
+                            .join("")}
+                        </div>
 
-                          <button type="submit" class="btn-lavender px-6 rounded-2xl text-xs sm:text-sm">
-                            Save &amp; Submit Evaluation Score
-                          </button>
-                        </form>
-                      `;
-                    })()
-                  : `<div class="text-xs text-muted">Select an entry from the queue to evaluate.</div>`
+                        <div>
+                          <label class="block text-xs font-ui text-muted mb-1">Evaluator Feedback &amp; Remarks</label>
+                          <textarea id="judge-remarks" rows="3" placeholder="Constructive feedback on architecture, GenAI depth, and demo quality..." class="input-dark text-xs">${esc(existingEval?.remarks || "")}</textarea>
+                        </div>
+
+                        <button type="submit" class="btn-lavender w-full rounded-2xl text-xs sm:text-sm">
+                          Submit Official Evaluation Score
+                        </button>
+                      </form>
+                    </div>`
+                  : ""
               }
             </div>
           </div>
@@ -6509,31 +6608,70 @@
 
     function renderAdminSettingsTab() {
       const cfg = state.config || DEFAULT_CONFIG;
+      const timer = { ...DEFAULT_CONFIG.liveTimer, ...(cfg.liveTimer || {}) };
       const baseUrl = window.location.origin + window.location.pathname;
       const judgeDirectUrl = `${baseUrl}#judge`;
       const adminDirectUrl = `${baseUrl}#admin`;
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <!-- Event Deadlines & Tagline -->
-          <div class="lg:col-span-7 card-dark rounded-[28px] p-6 space-y-4">
-            <h2 class="font-display font-bold text-xl text-white">Event Parameters &amp; Deadlines</h2>
-            <form onsubmit="saveGeneralEventSettings(event)" class="space-y-3.5">
+          <!-- Event Deadlines, Live Countdown Timer & Tagline -->
+          <div class="lg:col-span-7 card-dark rounded-[28px] p-6 space-y-5">
+            <div class="border-b border-white/10 pb-3">
+              <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Live Timer &amp; Schedule Control</span>
+              <h2 class="font-display font-bold text-xl text-white mt-0.5">Live Countdown Timer &amp; Event Deadlines</h2>
+            </div>
+
+            <form onsubmit="saveGeneralEventSettings(event)" class="space-y-4">
+              <div class="card-elevated rounded-2xl p-4 space-y-3 border border-amber-400/25">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-ui font-semibold text-datum-amber">Live Countdown Timer Configuration</span>
+                  <span class="text-[11px] font-ui text-muted">Syncs live on Home Page</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-ui text-muted mb-1">Active Timer Display Mode</label>
+                    <select id="cfg-timer-mode" class="input-dark text-xs">
+                      <option value="both" ${timer.mode === "both" ? "selected" : ""}>Both Timers (Registration &amp; Submission)</option>
+                      <option value="registration" ${timer.mode === "registration" ? "selected" : ""}>Registration Deadline Timer Only</option>
+                      <option value="submission" ${timer.mode === "submission" ? "selected" : ""}>Submission Deadline Timer Only</option>
+                      <option value="off" ${timer.mode === "off" ? "selected" : ""}>Hide Live Timer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-ui text-muted mb-1">Countdown Section Heading</label>
+                    <input type="text" id="cfg-timer-label" value="${esc(timer.label || "Live Challenge Countdown")}" placeholder="e.g., Live Challenge Countdown" class="input-dark text-xs" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-ui text-muted mb-1">Registration Timer Target (Date &amp; Time)</label>
+                    <input type="datetime-local" id="cfg-timer-reg-iso" value="${esc(timer.registrationTargetIso || "2026-12-15T23:59")}" class="input-dark text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-ui text-muted mb-1">Submission Timer Target (Date &amp; Time)</label>
+                    <input type="datetime-local" id="cfg-timer-sub-iso" value="${esc(timer.submissionTargetIso || "2026-12-28T23:59")}" class="input-dark text-xs font-mono" />
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label class="block text-xs font-ui text-muted mb-1">Hero Tagline</label>
                 <input type="text" id="cfg-tagline" value="${esc(cfg.tagline)}" class="input-dark text-xs" />
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-ui text-muted mb-1">Registration Deadline</label>
+                  <label class="block text-xs font-ui text-muted mb-1">Registration Deadline (Display Text)</label>
                   <input type="text" id="cfg-reg-deadline" value="${esc(cfg.registrationDeadline)}" class="input-dark text-xs" />
                 </div>
                 <div>
-                  <label class="block text-xs font-ui text-muted mb-1">Submission Deadline</label>
+                  <label class="block text-xs font-ui text-muted mb-1">Submission Deadline (Display Text)</label>
                   <input type="text" id="cfg-sub-deadline" value="${esc(cfg.submissionDeadline)}" class="input-dark text-xs" />
                 </div>
               </div>
-              <button type="submit" class="btn-lavender px-6 rounded-2xl text-xs">Save Event Parameters</button>
+              <button type="submit" class="btn-lavender px-6 rounded-2xl text-xs">Save Live Timer &amp; Event Settings</button>
             </form>
           </div>
 
@@ -6584,12 +6722,19 @@
           {
             tagline: document.getElementById("cfg-tagline").value.trim(),
             registrationDeadline: document.getElementById("cfg-reg-deadline").value.trim(),
-            submissionDeadline: document.getElementById("cfg-sub-deadline").value.trim()
+            submissionDeadline: document.getElementById("cfg-sub-deadline").value.trim(),
+            liveTimer: {
+              mode: document.getElementById("cfg-timer-mode").value,
+              label: document.getElementById("cfg-timer-label").value.trim() || "Live Challenge Countdown",
+              registrationTargetIso: document.getElementById("cfg-timer-reg-iso").value,
+              submissionTargetIso: document.getElementById("cfg-timer-sub-iso").value
+            }
           },
           { merge: true }
         );
         await syncAllFromFirestore(false);
-        showToast("Event deadlines & tagline updated.");
+        broadcastCrossPortalPulse("TIMER_UPDATED", "Live countdown timer and event deadlines updated.");
+        showToast("Live countdown timer and event deadlines updated!");
       } catch (err) {
         showToast("Failed to save settings: " + err.message, "error");
       }
@@ -6638,10 +6783,19 @@
       }
 
       main.innerHTML = html;
+      updateLiveCountdowns();
       observeScrollReveals();
       init3DMotionEffects();
     }
     window.renderApp = renderApp;
+
+    setInterval(updateLiveCountdowns, 1000);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeModal();
+      }
+    });
 
     document.getElementById("modal-backdrop")?.addEventListener("click", (e) => {
       if (e.target && e.target.id === "modal-backdrop") {

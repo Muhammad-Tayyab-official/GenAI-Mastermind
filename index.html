@@ -3425,9 +3425,7 @@
         ? state.teams.find((t) => t.id === cfg.mastermind.teamId)
         : null;
       const crownedStudentName = crownedEntry ? getEntryDisplayName(crownedEntry) : "";
-      const hasAnyPoster = state.announcements.some((a) =>
-        Boolean(a.posterImage && String(a.posterImage).trim())
-      );
+      const hasMultipleAnnouncements = state.announcements.length > 1;
 
       return `
         <div class="space-y-12 sm:space-y-16">
@@ -3542,30 +3540,44 @@
             </div>
           </section>
 
-          <!-- 2. LIVE ANNOUNCEMENTS & POSTERS STACK + GENAI MASTERMIND AWARD (AUTO-STACKS BELOW WHEN POSTER IS UPLOADED) -->
-          <section class="${hasAnyPoster ? "space-y-6" : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"} reveal-on-scroll">
-            <div id="announcements-section" class="${hasAnyPoster ? "w-full" : "lg:col-span-8"} card-dark rounded-[28px] p-6 sm:p-7 space-y-5">
+          <!-- 2. LIVE ANNOUNCEMENTS & POSTERS STACK (SCROLLABLE WHEN > 1) + GENAI MASTERMIND AWARD STACKED BELOW -->
+          <section class="space-y-6 reveal-on-scroll">
+            <div id="announcements-section" class="w-full card-dark rounded-[28px] p-6 sm:p-7 space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
                 <div>
                   <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-cyan">Live Event Feed • Newest on Top</span>
                   <h2 class="text-xl sm:text-2xl font-display font-bold text-white mt-0.5">Official Announcements &amp; Posters</h2>
                 </div>
-                <span class="px-3 py-1 rounded-full bg-white/[0.07] border border-amber-400/25 font-ui font-semibold text-xs text-white">
-                  ${state.announcements.length} ${state.announcements.length === 1 ? "Update" : "Updates"}
-                </span>
+                <div class="flex items-center gap-2">
+                  ${
+                    hasMultipleAnnouncements
+                      ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 font-ui font-medium text-[11px] text-datum-cyan">
+                          <span>Scroll for more</span>
+                          <span aria-hidden="true">↕</span>
+                        </span>`
+                      : ""
+                  }
+                  <span class="px-3 py-1 rounded-full bg-white/[0.07] border border-amber-400/25 font-ui font-semibold text-xs text-white">
+                    ${state.announcements.length} ${state.announcements.length === 1 ? "Update" : "Updates"}
+                  </span>
+                </div>
               </div>
 
               ${
                 state.announcements.length
-                  ? `<div class="space-y-4">
+                  ? `<div id="announcements-scroll-feed" class="${
+                      hasMultipleAnnouncements
+                        ? "max-h-[540px] sm:max-h-[620px] overflow-y-auto overscroll-contain pr-1.5 sm:pr-2.5 space-y-4 scroll-smooth"
+                        : "space-y-4"
+                    }">
                       ${state.announcements.map((a, idx) => renderAnnouncementFeedCard(a, idx)).join("")}
                     </div>`
                   : `<div class="card-elevated rounded-2xl p-5 text-xs sm:text-sm text-muted">No announcements or event posters posted yet. Check back soon for official updates.</div>`
               }
             </div>
 
-            <div id="prizes-section" data-tilt-3d data-tilt-max="3" class="${hasAnyPoster ? "w-full" : "lg:col-span-4"} datum-banner-surface rounded-[28px] p-6 sm:p-7 ${hasAnyPoster ? "grid grid-cols-1 lg:grid-cols-12 gap-6 items-center" : "flex flex-col justify-between space-y-5"}">
-              <div class="${hasAnyPoster ? "lg:col-span-6" : ""} space-y-2.5">
+            <div id="prizes-section" data-tilt-3d data-tilt-max="3" class="w-full datum-banner-surface rounded-[28px] p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div class="lg:col-span-6 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-ui font-semibold uppercase tracking-wider text-datum-amber">Champion Recognition</span>
                   <span class="px-3 py-0.5 rounded-full bg-white/10 border border-amber-400/25 font-ui font-semibold text-xs text-white/90">
@@ -3577,7 +3589,7 @@
                 <p class="text-xs text-white/80 leading-relaxed">${esc(cfg.prizePoolNote)}</p>
               </div>
 
-              <div class="${hasAnyPoster ? "lg:col-span-6" : ""}">
+              <div class="lg:col-span-6">
                 ${
                   state.prizes.length
                     ? `<div class="space-y-2.5">
